@@ -161,7 +161,34 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 @media (max-width:520px){
   header.top h1{font-size:20px}
   .hero .val{font-size:44px}
-  .card{padding:16px}
+  .card{padding:12px}
+  .grade-table{width:100%;min-width:0;table-layout:fixed;font-size:11px}
+  .grade-table th,.grade-table td{white-space:normal;padding:5px 2px;text-align:center}
+  .grade-table.has-points th:nth-child(1),.grade-table.has-points td:nth-child(1){width:18%}
+  .grade-table.has-points th:nth-child(2),.grade-table.has-points td:nth-child(2){width:15%}
+  .grade-table.has-points th:nth-child(3),.grade-table.has-points td:nth-child(3){width:17%}
+  .grade-table.has-points th:nth-child(4),.grade-table.has-points td:nth-child(4){width:17%}
+  .grade-table.has-points th:nth-child(5),.grade-table.has-points td:nth-child(5){width:33%}
+  .grade-table.no-points th:nth-child(1),.grade-table.no-points td:nth-child(1){width:22%}
+  .grade-table.no-points th:nth-child(2),.grade-table.no-points td:nth-child(2){width:20%}
+  .grade-table.no-points th:nth-child(3),.grade-table.no-points td:nth-child(3){width:20%}
+  .grade-table.no-points th:nth-child(4),.grade-table.no-points td:nth-child(4){width:38%}
+  .grade-table td input{min-width:0;padding:7px 1px;font-size:12px}
+  .grade-table td .btn{padding:6px 3px;font-size:11px;white-space:normal}
+  .course-table,.course-table tbody,.course-table tr,.course-table td{display:block;width:100%;min-width:0}
+  .course-table{border-collapse:separate;border-spacing:0}
+  .course-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .course-table tr{margin:0 0 10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+  .course-table td{display:grid;grid-template-columns:minmax(5.5em,1fr) minmax(0,2fr);gap:8px;align-items:start;padding:8px 10px;white-space:normal;text-align:right}
+  .course-table td::before{content:attr(data-label);font-size:12px;font-weight:700;color:var(--muted)}
+  .course-table td[data-label='إجراءات']{display:flex;align-items:center;gap:8px}
+  .course-table td[data-label='إجراءات']::before{margin-left:auto}
+  .course-table td[data-label='إجراءات'] .btn{flex:0 1 auto}
+}
+@media (pointer:coarse){
+  button,input,select,textarea,summary{min-height:44px}
+  .btn.small{min-height:44px}
+  .choice{min-height:44px}
 }
 </style>
 </head>
@@ -211,6 +238,57 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     return isFinite(w) && w > 0 ? w : 0;
   }
 
+  /* Convert decimal input to an exact integer number of hundredths. */
+  function scaleHundredths(value) {
+    var n = toNum(value);
+    if (!isFinite(n)) return null;
+    var text = String(value).trim();
+    text = text.replace(/[\u0660-\u0669]/g, function (d) {
+      return String('0123456789'.charAt('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    }).replace(/,/g, '.');
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return null;
+    var negative = text.charAt(0) === '-';
+    if (text.charAt(0) === '+' || text.charAt(0) === '-') text = text.slice(1);
+    var expParts = text.toLowerCase().split('e');
+    var exponent = expParts.length > 1 ? Number(expParts[1]) : 0;
+    if (!isFinite(exponent) || Math.abs(exponent) > 1000) return null;
+    var parts = expParts[0].split('.');
+    var fraction = parts[1] || '';
+    var digits = ((parts[0] || '0') + fraction).replace(/^0+(?=\d)/, '') || '0';
+    var scaled = BigInt(digits);
+    var shift = 2 + exponent - fraction.length;
+    if (shift >= 0) {
+      scaled *= 10n ** BigInt(shift);
+    } else {
+      var divisor = 10n ** BigInt(-shift);
+      scaled = (scaled + divisor / 2n) / divisor;
+    }
+    return negative ? -scaled : scaled;
+  }
+
+  /* Decimal half-up formatting, based on the number's shortest decimal form. */
+  function roundFixed(value, digits) {
+    var n = Number(value);
+    var places = digits === undefined ? 2 : Math.max(0, Math.min(20, Math.floor(Number(digits) || 0)));
+    if (!isFinite(n)) return '—';
+    var text = String(Math.abs(n));
+    var match = /^(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(text);
+    if (!match) return n.toFixed(places);
+    var fraction = match[2] || '';
+    var exponent = Number(match[3] || 0);
+    var raw = BigInt((match[1] + fraction).replace(/^0+(?=\d)/, '') || '0');
+    var shift = places + exponent - fraction.length;
+    var rounded;
+    if (shift >= 0) rounded = raw * (10n ** BigInt(shift));
+    else {
+      var divisor = 10n ** BigInt(-shift);
+      rounded = (raw + divisor / 2n) / divisor;
+    }
+    var out = rounded.toString().padStart(places + 1, '0');
+    if (places) out = out.slice(0, -places) + '.' + out.slice(-places);
+    return (n < 0 ? '-' : '') + out;
+  }
+
   function gradeRow(scale, grade) {
     for (var i = 0; i < scale.length; i++) {
       if (scale[i].grade === grade) return scale[i];
@@ -230,34 +308,38 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
   }
 
   function computeAverage(courses, scale, system) {
-    var sum = 0, wsum = 0, counted = 0;
+    var sum = 0n, wsum = 0n, counted = 0;
     for (var i = 0; i < courses.length; i++) {
       var c = courses[i];
       if (c.status !== 'done') continue;
-      var w = weightOf(c);
-      if (!w) continue;
-      var v = courseValue(c, scale, system);
-      if (!isFinite(v)) continue;
+      var w = scaleHundredths(c.weight);
+      if (w === null || w <= 0n) continue;
+      var v = scaleHundredths(courseValue(c, scale, system));
+      if (v === null) continue;
       sum += v * w;
       wsum += w;
       counted++;
     }
-    return { value: wsum ? sum / wsum : null, weight: wsum, counted: counted };
+    return {
+      value: wsum ? Number(sum) / Number(wsum) / 100 : null,
+      weight: Number(wsum) / 100,
+      counted: counted
+    };
   }
 
   function averageWithOverride(courses, scale, system, courseId, overrideValue) {
-    var sum = 0, wsum = 0;
+    var sum = 0n, wsum = 0n;
     for (var i = 0; i < courses.length; i++) {
       var c = courses[i];
       if (c.status !== 'done') continue;
-      var w = weightOf(c);
-      if (!w) continue;
-      var v = c.id === courseId ? overrideValue : courseValue(c, scale, system);
-      if (!isFinite(v)) continue;
+      var w = scaleHundredths(c.weight);
+      if (w === null || w <= 0n) continue;
+      var v = scaleHundredths(c.id === courseId ? overrideValue : courseValue(c, scale, system));
+      if (v === null) continue;
       sum += v * w;
       wsum += w;
     }
-    return wsum ? sum / wsum : null;
+    return wsum ? Number(sum) / Number(wsum) / 100 : null;
   }
 
   function gradeForPercent(scale, pct) {
@@ -311,19 +393,24 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
   /* متوسط موزون لمجموعة أجزاء {value, weight}. بنفصل الوزن عن القيمة عشان
      الترمات المحفوظة تتحسب مع الترم الحالي من غير ما نعيد حساب كل مادة. */
   function weightedAverage(parts) {
-    var sum = 0, wsum = 0, counted = 0;
+    var sum = 0n, wsum = 0n, counted = 0;
     var list = parts || [];
     for (var i = 0; i < list.length; i++) {
       var p = list[i];
       if (!p) continue;
-      var w = toNum(p.weight);
-      if (!(w > 0)) continue;
-      if (!isFinite(p.value)) continue;
-      sum += p.value * w;
+      var w = scaleHundredths(p.weight);
+      if (w === null || w <= 0n) continue;
+      var v = scaleHundredths(p.value);
+      if (v === null) continue;
+      sum += v * w;
       wsum += w;
       counted++;
     }
-    return { value: wsum ? sum / wsum : null, weight: wsum, counted: counted };
+    return {
+      value: wsum ? Number(sum) / Number(wsum) / 100 : null,
+      weight: Number(wsum) / 100,
+      counted: counted
+    };
   }
 
   /* المسافة من الهدف: نسبة الشريط والفرق */
@@ -701,14 +788,22 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 
   function renderNav() {
     stepsNav.textContent = '';
+    var active = null;
     STEP_LABELS.forEach(function (label, idx) {
       var n = idx + 1;
-      stepsNav.appendChild(h('button', {
+      var button = h('button', {
         type: 'button',
         'aria-current': S.step === n ? 'step' : null,
         onclick: function () { editingId = ''; S.step = n; commit(); }
-      }, [h('span', { class: 'n', text: String(n) }), label]));
+      }, [h('span', { class: 'n', text: String(n) }), label]);
+      stepsNav.appendChild(button);
+      if (S.step === n) active = button;
     });
+    if (active && typeof active.scrollIntoView === 'function') {
+      var reveal = function () { active.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(reveal);
+      else reveal();
+    }
   }
 
   function collegeLabel() {
@@ -728,8 +823,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
   }
 
   function fmt(n, digits) {
-    if (!isFinite(n)) return '—';
-    return n.toFixed(digits === undefined ? 2 : digits);
+    return roundFixed(n, digits === undefined ? 2 : digits);
   }
 
   /* =====================================================================
@@ -1007,16 +1101,16 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
         }
       });
       tbody.appendChild(h('tr', {}, [
-        h('td', {}, gradeInput),
-        showPoints ? h('td', {}, pointsInput) : null,
-        h('td', {}, minInput),
-        h('td', {}, maxInput),
-        h('td', {}, del)
+        h('td', { 'data-label': 'التقدير' }, gradeInput),
+        showPoints ? h('td', { 'data-label': 'النقاط' }, pointsInput) : null,
+        h('td', { 'data-label': 'من %' }, minInput),
+        h('td', { 'data-label': 'لأقل من %' }, maxInput),
+        h('td', { 'data-label': 'إجراءات' }, del)
       ]));
     });
 
     card.appendChild(h('div', { class: 'tablewrap' }, [
-      h('table', {}, [h('thead', {}, thead), tbody])
+      h('table', { class: 'grade-table ' + (showPoints ? 'has-points' : 'no-points') }, [h('thead', {}, thead), tbody])
     ]));
 
     card.appendChild(h('p', { class: 'small muted', style: 'margin:10px 0 0', text: 'الحد الأعلى مفتوح: التقدير بيشمل من «من %» لحد أقل من «لأقل من %».' }));
@@ -1873,14 +1967,14 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
           ? 'أعمال ' + (c.cwScore || '0') + '/' + (c.cwMax || '0') + ' · فاينل من ' + (c.finalMax || '0')
           : '';
         return h('tr', {}, [
-          h('td', {}, [
+          h('td', { 'data-label': 'المادة' }, [
             h('div', { style: 'font-weight:700', text: c.name }),
             h('div', { class: 'small muted', text: [c.code, detail].filter(Boolean).join(' · ') })
           ]),
-          h('td', { class: 'num', text: c.weight }),
-          h('td', {}, h('span', { class: 'chip ' + (c.status === 'done' ? 'done' : 'prog'), text: c.status === 'done' ? 'خلصت' : 'قيد الدراسة' })),
-          h('td', { class: 'num', text: valueCell }),
-          h('td', {}, [
+          h('td', { class: 'num', 'data-label': 'الوزن', text: c.weight }),
+          h('td', { 'data-label': 'الحالة' }, h('span', { class: 'chip ' + (c.status === 'done' ? 'done' : 'prog'), text: c.status === 'done' ? 'خلصت' : 'قيد الدراسة' })),
+          h('td', { class: 'num', 'data-label': S.system === 'pct' ? 'النسبة' : 'التقدير', text: valueCell }),
+          h('td', { 'data-label': 'إجراءات' }, [
             h('button', {
               class: 'btn small ghost', type: 'button', text: 'تعديل',
               onclick: function () {
@@ -1913,7 +2007,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
         ]);
       });
       card.appendChild(h('div', { class: 'tablewrap', style: 'margin-top:14px' }, [
-        h('table', {}, [
+        h('table', { class: 'course-table' }, [
           h('thead', {}, h('tr', {}, [
             h('th', { text: 'المادة' }),
             h('th', { text: 'الوزن' }),
