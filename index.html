@@ -130,6 +130,10 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
 footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted);font-size:12.5px;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .data-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .err{color:var(--bad);font-size:13px;margin:6px 0 0;font-weight:700}
+  /* شريط ثابت: امتلاء التخزين لازم يتشاف من غير ما المستخدم ينزل لآخر الصفحة */
+  .storagebanner{position:fixed;inset:0 0 auto 0;z-index:60;background:#b42318;color:#fff;padding:10px 16px;font-size:13.5px;line-height:1.55;text-align:right;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+  .storagebanner b{display:block;font-size:14.5px;margin-bottom:2px}
+  body.has-storagebanner{padding-top:72px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .importbox{border:1.5px dashed var(--line);border-radius:13px;padding:16px;text-align:center;background:var(--bg)}
 .imp-status{margin:6px 0 10px}
@@ -459,6 +463,13 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 
   var STORAGE_KEY = 'gpa-eg.v1';
 
+  /* سقوف التخزين. قبل كده كانت الأرقام دي مكتوبة جوه applyData بس: الواجهة كانت
+     بتسمح بزيادة عن السقف، والقيمة كانت بتتحفظ في المتصفح وتختفي في أول تحديث
+     من غير أي رسالة. دلوقتي السقف واحد، والواجهة بتقوله قبل الحفظ. */
+  var MAX_COURSES = 200;
+  var MAX_TERMS = 40;
+  var MAX_SCALE_ROWS = 40;
+
   // أسماء الجامعات والمعاهد من قائمة جامعات مصر (ويكيبيديا العربية).
   var UNIVERSITIES = [
     { group: 'معاهد عليا', items: ['المعهد التكنولوجي العالي بالعاشر من رمضان'] },
@@ -598,6 +609,11 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 
   var S = blankState();
 
+  /* سقوف ظاهرة للواجهة والاختبارات، ومكان واحد بيتقرر فيه */
+  function courseCapReached() { return S.courses.length >= MAX_COURSES; }
+  function termCapReached() { return S.terms.length >= MAX_TERMS; }
+  function scaleCapReached() { return S.scale.length >= MAX_SCALE_ROWS; }
+
   function clampText(v, max) {
     return typeof v === 'string' ? v.slice(0, max) : '';
   }
@@ -621,7 +637,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
   function normalizeScale(raw) {
     if (!Array.isArray(raw)) return null;
     var out = [];
-    for (var i = 0; i < Math.min(raw.length, 40); i++) {
+    for (var i = 0; i < Math.min(raw.length, MAX_SCALE_ROWS); i++) {
       var r = raw[i];
       if (!r || typeof r !== 'object') continue;
       out.push({
@@ -660,6 +676,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
      وبتتحقق، والمفاتيح الغريبة بترجع للافتراضي. مفيش رمي استثناء هنا. */
   function applyData(data) {
     var next = blankState();
+    var dropped = { courses: 0, terms: 0, scale: 0 };
     next.step = Math.min(6, Math.max(1, parseInt(data.step, 10) || 1));
     next.uni = clampText(data.uni, 80);
     next.fac = clampText(data.fac, 80);
@@ -667,11 +684,14 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     next.system = ['units', 'credit', 'pct'].indexOf(data.system) !== -1 ? data.system : 'credit';
     next.preset = (typeof data.preset === 'string' && HAS.call(PRESETS, data.preset))
       ? data.preset : presetKeyFor(next.uni, next.system);
-    var scale = normalizeScale(data.scale);
+    var scaleRaw = Array.isArray(data.scale) ? data.scale : [];
+    dropped.scale = Math.max(0, scaleRaw.length - MAX_SCALE_ROWS);
+    var scale = normalizeScale(scaleRaw);
     next.scale = scale || presetRows(next.preset);
     next.scaleEdited = !!data.scaleEdited;
     if (Array.isArray(data.courses)) {
-      for (var i = 0; i < Math.min(data.courses.length, 200); i++) {
+      dropped.courses = Math.max(0, data.courses.length - MAX_COURSES);
+      for (var i = 0; i < Math.min(data.courses.length, MAX_COURSES); i++) {
         var c = normalizeCourse(data.courses[i]);
         if (c) next.courses.push(c);
       }
@@ -682,7 +702,8 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     next.termId = clampText(data.termId, 40);
     next.termName = clampText(data.termName, 40);
     if (Array.isArray(data.terms)) {
-      for (var j = 0; j < Math.min(data.terms.length, 40); j++) {
+      dropped.terms = Math.max(0, data.terms.length - MAX_TERMS);
+      for (var j = 0; j < Math.min(data.terms.length, MAX_TERMS); j++) {
         var term = normalizeTerm(data.terms[j]);
         if (term) next.terms.push(term);
       }
@@ -691,6 +712,22 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       next.retake = { id: clampText(data.retake.id, 40), value: clampText(String(data.retake.value == null ? '' : data.retake.value), 8) };
     }
     S = next;
+    return dropped;
+  }
+
+  /* اللي اتحمّل ناقص من آخر تحميل — بيتعرض في أول الصفحة بدل ما يختفي في صمت */
+  var loadDropped = null;
+
+  function droppedWarningText() {
+    if (!loadDropped) return '';
+    var parts = [];
+    if (loadDropped.courses > 0) parts.push(loadDropped.courses + ' مادة');
+    if (loadDropped.terms > 0) parts.push(loadDropped.terms + ' ترم');
+    if (loadDropped.scale > 0) parts.push(loadDropped.scale + ' تقدير في الجدول');
+    if (!parts.length) return '';
+    return 'البيانات اللي في المتصفح أكبر من اللي الحاسبة بتشيله: ' + parts.join(' و') +
+      ' مش اتحمّلوا. الحاسبة بتشيل ' + MAX_COURSES + ' مادة و' + MAX_TERMS + ' ترم و' + MAX_SCALE_ROWS +
+      ' تقدير في الجدول. اللي انت شايفه دلوقتي هو اللي محفوظ، فخد نسخة احتياطية منه لو محتاجه.';
   }
 
   function load() {
@@ -700,10 +737,33 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     var data;
     try { data = JSON.parse(raw); } catch (e) { return; }
     if (!data || typeof data !== 'object' || Array.isArray(data)) return;
-    applyData(data);
+    var dropped = applyData(data);
+    if (dropped && (dropped.courses || dropped.terms || dropped.scale)) loadDropped = dropped;
   }
 
   var storageFailed = false;
+
+  /* شريط ثابت فوق الصفحة: الرسالة القديمة كانت في آخر الصفحة، ومحدش بيوصلها
+     وهو بيضيف مادة في أولها. */
+  var storageBannerEl = null;
+
+  function updateStorageBanner() {
+    if (!storageFailed) {
+      if (storageBannerEl && storageBannerEl.parentNode) {
+        storageBannerEl.parentNode.removeChild(storageBannerEl);
+      }
+      storageBannerEl = null;
+      if (document.body && document.body.classList) document.body.classList.remove('has-storagebanner');
+      return;
+    }
+    if (document.body && document.body.classList) document.body.classList.add('has-storagebanner');
+    if (storageBannerEl && storageBannerEl.parentNode) return;
+    storageBannerEl = h('div', { class: 'storagebanner', role: 'alert' }, [
+      h('b', { text: 'المتصفح مش بيحفظ التعديلات' }),
+      h('span', { text: 'التخزين ممتلئ أو مقفول. أي حاجة بتعملها دلوقتي مش هتفضل بعد ما تقفل الصفحة — خد نسخة احتياطية من تحت قبل ما تقفل.' })
+    ]);
+    if (document.body) document.body.appendChild(storageBannerEl);
+  }
 
   function save() {
     try {
@@ -713,6 +773,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       // التخزين ممتلئ أو المتصفح قافله: لازم المستخدم يعرف إن بياناته مش بتتحفظ
       storageFailed = true;
     }
+    updateStorageBanner();
   }
 
   function commit() { save(); render(); }
@@ -901,9 +962,21 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     return isFinite(v) && v > 0 ? v : null;
   }
 
+  var termLimitHit = false;
+
   function saveCurrentTerm() {
+    termLimitHit = false;
     var res = currentTermValue();
     if (res.value === null) return false;
+    var idx = -1;
+    for (var k = 0; k < S.terms.length; k++) {
+      if (S.termId && S.terms[k].id === S.termId) { idx = k; break; }
+    }
+    /* ترم جديد والسجل مليان: كان بيتحفظ في الذاكرة ويختفي بعد التحديث */
+    if (idx === -1 && termCapReached()) {
+      termLimitHit = true;
+      return false;
+    }
     if (!S.termId) S.termId = newId('t');
     var name = (S.termName || '').trim() || ('ترم ' + ((S.terms || []).length + 1));
     S.termName = name;
@@ -917,11 +990,11 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       counted: res.counted,
       courses: S.courses.map(function (c) { return normalizeCourse(c); })
     };
-    var idx = -1;
+    var idx2 = -1;
     for (var i = 0; i < S.terms.length; i++) {
-      if (S.terms[i].id === S.termId) { idx = i; break; }
+      if (S.terms[i].id === S.termId) { idx2 = i; break; }
     }
-    if (idx === -1) S.terms.push(rec); else S.terms[idx] = rec;
+    if (idx2 === -1) S.terms.push(rec); else S.terms[idx2] = rec;
     return true;
   }
 
@@ -1120,6 +1193,10 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
         h('button', {
           class: 'btn small ghost', type: 'button', text: '+ أضف تقدير',
           onclick: function () {
+            if (scaleCapReached()) {
+              window.alert('الجدول وصل الحد الأقصى (' + MAX_SCALE_ROWS + ' تقدير). امسح تقدير مش محتاجه قبل ما تضيف واحد جديد.');
+              return;
+            }
             S.scale.push({ grade: '', points: showPoints ? '0' : null, min: '', max: '' });
             S.scaleEdited = true;
             commit();
@@ -1155,7 +1232,8 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     rows: [],
     fileName: '',
     added: 0,
-    skipped: 0
+    skipped: 0,
+    full: 0
   };
   var impStatusEl = null;
   var ocrWorker = null;
@@ -1572,6 +1650,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     IMP.rows = [];
     IMP.added = 0;
     IMP.skipped = 0;
+    IMP.full = 0;
     IMP.progress = 0.02;
     IMP.status = 'بجهّز الملف…';
     IMP.fileName = file.name || 'الملف';
@@ -1623,12 +1702,15 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
   }
 
   function addImported() {
-    var added = 0, skipped = 0, dup = 0;
+    var added = 0, skipped = 0, dup = 0, full = 0;
     var seen = {};
     S.courses.forEach(function (c) { if (c.code) seen[GPAImport.canonCode(c.code)] = true; });
 
     IMP.rows.forEach(function (row) {
       if (!row.checked) return;
+      /* السقف بيتحسب هنا كمان: استيراد 30 مادة والترم فيه 190 كان بيعدّي
+         السقف، والمواد الزيادة كانت تختفي في أول تحديث */
+      if (courseCapReached()) { full++; return; }
       var course = GPAImport.toCourse(row, S.scale, S.system);
       if (course.code) course.code = GPAImport.canonCode(course.code) || course.code;
       if (!course.name) course.name = course.code || 'مادة';
@@ -1641,6 +1723,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 
     IMP.added = added;
     IMP.skipped = skipped + dup;
+    IMP.full = full;
     IMP.phase = 'done';
     IMP.rows = [];
     S.step = 3;
@@ -1789,6 +1872,13 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
         text: 'اتضافت ' + IMP.added + ' مادة من «' + IMP.fileName + '» في الجدول تحت.' +
           (IMP.skipped ? ' و' + IMP.skipped + ' مادة مش اتضافت (من غير وزن أو مكررة).' : '')
       })));
+      if (IMP.full) {
+        card.appendChild(h('div', { class: 'note', style: 'margin-bottom:12px' }, h('p', {
+          style: 'margin:0;font-weight:700',
+          text: 'و' + IMP.full + ' مادة مش اتضافت لأن الترم وصل الحد الأقصى (' + MAX_COURSES +
+            ' مادة). احفظ الترم ده وابدأ ترم جديد، وبعدين استورد الملف تاني.'
+        })));
+      }
     }
 
     if (IMP.phase === 'error' && IMP.error) {
@@ -1801,7 +1891,6 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       fileInput.value = '';
       if (f) startImport(f);
     });
-
     card.appendChild(h('div', { class: 'importbox' }, [
       h('button', {
         class: 'btn', type: 'button',
@@ -1944,6 +2033,9 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
         }
         editingId = '';
       } else {
+        if (courseCapReached()) {
+          return fail('وصلت لأقصى عدد مواد في الترم (' + MAX_COURSES + ' مادة). احفظ الترم وابدأ ترم جديد، أو امسح مادة مش محتاجها.');
+        }
         S.courses.push(normalizeCourse(draft));
       }
       S.step = 3;
@@ -2797,7 +2889,9 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     var saveBtn = h('button', { class: 'btn', type: 'button', text: saved ? 'حدّث حفظ الترم' : 'احفظ الترم' });
     saveBtn.addEventListener('click', function () {
       if (!saveCurrentTerm()) {
-        window.alert('محتاج مادة واحدة على الأقل ليها تقدير عشان نحفظ الترم.');
+        window.alert(termLimitHit
+          ? 'السجل وصل الحد الأقصى (' + MAX_TERMS + ' ترم). امسح ترم قديم مش محتاجه من السجل قبل ما تحفظ ترم جديد.'
+          : 'محتاج مادة واحدة على الأقل ليها تقدير عشان نحفظ الترم.');
         return;
       }
       commit();
@@ -2809,7 +2903,12 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
         ? 'هحفظ الترم ده في السجل وأبدأ ترم جديد فاضي. تكمل؟'
         : 'المواد اللي في الترم الحالي لسه من غير تقديرات، فمش هتتحفظ. هبدأ ترم جديد فاضي. تكمل؟';
       if (!window.confirm(msg)) return;
-      saveCurrentTerm();
+      if (cur.value !== null && !saveCurrentTerm()) {
+        window.alert(termLimitHit
+          ? 'السجل وصل الحد الأقصى (' + MAX_TERMS + ' ترم)، فالترم الحالي مش هيتحفظ. امسح ترم قديم من السجل الأول.'
+          : 'مش قادر أحفظ الترم الحالي. اتأكد إن فيه مادة واحدة على الأقل ليها تقدير.');
+        return;
+      }
       S.termId = '';
       S.termName = '';
       S.courses = [];
@@ -2989,7 +3088,19 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
         if (!window.confirm('النسخة دي هتستبدل كل البيانات اللي على الجهاز دلوقتي. تكمل؟')) return;
         /* بنطبّق النسخة على الحالة وبنسيفها من جديد، مش بنكتب الملف زي ما هو:
            ملف فيه مفتاح غريب كان بيوقف الصفحة كلها من أول تحميل بعدها */
-        applyData(data);
+        var dropped = applyData(data);
+        if (dropped && (dropped.courses || dropped.terms || dropped.scale)) {
+          var parts = [];
+          if (dropped.courses) parts.push(dropped.courses + ' مادة');
+          if (dropped.terms) parts.push(dropped.terms + ' ترم');
+          if (dropped.scale) parts.push(dropped.scale + ' تقدير في الجدول');
+          loadDropped = dropped;
+          window.alert('النسخة دي أكبر من اللي الحاسبة بتشيله: ' + parts.join(' و') +
+            ' مش هيتستعيدوا. الحاسبة بتشيل ' + MAX_COURSES + ' مادة و' + MAX_TERMS + ' ترم و' + MAX_SCALE_ROWS +
+            ' تقدير في الجدول، وهتستعيد أول ' + MAX_COURSES + ' مادة وأول ' + MAX_TERMS + ' ترم بس.');
+        } else {
+          loadDropped = null;
+        }
         S.step = 1;
         commit();
       };
@@ -3009,8 +3120,15 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
      ===================================================================== */
 
   function render() {
+    updateStorageBanner();
     renderNav();
     app.textContent = '';
+    var warn = droppedWarningText();
+    if (warn) {
+      app.appendChild(h('div', { class: 'note', style: 'margin-bottom:12px', role: 'status' }, [
+        h('p', { style: 'margin:0;font-weight:700', text: warn })
+      ]));
+    }
     var view;
     if (S.step === 1) view = renderStep1();
     else if (S.step === 2) view = renderStep2();
