@@ -393,6 +393,775 @@
     return { total: total, ok: ok, duplicates: dup, flagged: flagged, checked: checked };
   }
 
+  /* =====================================================================
+     مسار الصور: تحضير الصورة ثم قراءتين (إنجليزي للتقديرات والأكواد،
+     عربي للأسماء) ثم تجميع الكلمات في أعمدة وصفوف بثقة لكل خانة.
+
+     ملاحظات مبنية على قياس فعلي (مش تخمين):
+     - قراءة الصفحة بـ eng+ara مع بعض بتحوّل الأكواد والتقديرات اللاتينية
+       لأرقام عربية (BS 101 تبقى "85 1")، فبنقرا مرتين كل مرة بلغة.
+     - تحويل الصورة لأبيض وأسود قبل القراءة بيقلل الدقة (جربنا Otsu
+       وSauvola على صور مصورة: الأكواد نزلت من 68/72 لـ 57 و50).
+       فبنقرا الصورة رمادي، والتحويل الثنائي بيستخدم بس في تحليل الميل
+       وكشف حدود الجدول.
+     - تعديل الميل (deskew) هو اللي بيفرق فعلاً في الصور المصورة بإيد.
+     ===================================================================== */
+
+  function median(arr) {
+    if (!arr || !arr.length) return 0;
+    var a = arr.slice().sort(function (x, y) { return x - y; });
+    var m = a.length >> 1;
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+
+  function hasArabic(s) {
+    return /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(s == null ? '' : s));
+  }
+
+  function stripMarks(s) {
+    return String(s == null ? '' : s).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  }
+
+  function normWord(w) {
+    var bb = (w && w.bbox) || {};
+    var x0 = Number(bb.x0), x1 = Number(bb.x1), y0 = Number(bb.y0), y1 = Number(bb.y1);
+    if (!isFinite(x0) || !isFinite(y0) || !isFinite(x1) || !isFinite(y1)) return null;
+    var t = stripMarks(w.text);
+    if (!t) return null;
+    return {
+      t: t,
+      conf: typeof w.confidence === 'number' ? w.confidence : 0,
+      x0: x0, x1: x1, y0: y0, y1: y1,
+      cx: (x0 + x1) / 2, cy: (y0 + y1) / 2,
+      h: Math.max(1, y1 - y0)
+    };
+  }
+
+  function wordsFromBlocks(blocks) {
+    var out = [];
+    (blocks || []).forEach(function (b) {
+      (b.paragraphs || []).forEach(function (p) {
+        (p.lines || []).forEach(function (l) {
+          (l.words || []).forEach(function (w) {
+            var n = normWord(w);
+            if (n) out.push(n);
+          });
+        });
+      });
+    });
+    return out;
+  }
+
+  /* ---------- صفوف (شرائط أفقية) ---------- */
+
+  function groupBands(words, tolFactor) {
+    var list = (words || []).slice().sort(function (a, b) { return a.cy - b.cy; });
+    if (!list.length) return [];
+    var tol = Math.max(4, median(list.map(function (w) { return w.h; })) * (tolFactor || 0.85));
+    var bands = [];
+    for (var i = 0; i < list.length; i++) {
+      var w = list[i], band = null;
+      for (var j = bands.length - 1; j >= 0 && j >= bands.length - 5; j--) {
+        if (Math.abs(bands[j].cy - w.cy) <= tol) { band = bands[j]; break; }
+      }
+      if (!band) { band = { cy: w.cy, words: [] }; bands.push(band); }
+      band.words.push(w);
+      band.cy = (band.cy * (band.words.length - 1) + w.cy) / band.words.length;
+    }
+    bands.forEach(function (b) {
+      b.y0 = Math.min.apply(null, b.words.map(function (w) { return w.y0; }));
+      b.y1 = Math.max.apply(null, b.words.map(function (w) { return w.y1; }));
+    });
+    return bands;
+  }
+
+  /* ---------- خلايا الصف ثم أعمدة ----------
+     الخطوة الأولى: كل صف (شريط) بيتقسم لخلايا حسب الفراغات بين الكلمات.
+     ده أدق من تجميع الكلمات كلها مع بعض، لأن كلمة عربي مقروءة غلط ممكن
+     تكون عريضة وتخرب تقسيم الأعمدة على مستوى الصفحة كلها.
+     ------------------------------------------------------------ */
+
+  function splitBandCells(band, tolFactor) {
+    var ws = (band.words || []).slice().sort(function (a, b) { return a.x0 - b.x0; });
+    if (!ws.length) return [];
+    var h = median(ws.map(function (w) { return w.h; })) || 12;
+    // الفصل بين الخلايا بالفراغ بين حواف الكلمات، مش بمراكزها
+    var gap = Math.max(h * (tolFactor || 0.95), 6);
+    var cells = [], cur = null, prevX1 = null;
+    ws.forEach(function (w) {
+      if (cur && (w.x0 - prevX1) <= gap) { cur.words.push(w); prevX1 = Math.max(prevX1, w.x1); }
+      else { cur = { words: [w] }; cells.push(cur); prevX1 = w.x1; }
+    });
+    cells.forEach(function (c) {
+      c.rtl = c.words.some(function (w) { return hasArabic(w.t); });
+      c.words.sort(function (a, b) { return c.rtl ? b.cx - a.cx : a.cx - b.cx; });
+      c.text = joinCell(c.words, c.rtl);
+      c.conf = Math.round(c.words.reduce(function (s, w) { return s + w.conf; }, 0) / c.words.length);
+      c.x0 = Math.min.apply(null, c.words.map(function (w) { return w.x0; }));
+      c.x1 = Math.max.apply(null, c.words.map(function (w) { return w.x1; }));
+      c.cx = c.words.reduce(function (s, w) { return s + w.cx; }, 0) / c.words.length;
+      c.h = median(c.words.map(function (w) { return w.h; }));
+      c.width = Math.max(1, c.x1 - c.x0);
+    });
+    return cells;
+  }
+
+  function clusterCellCenters(cellLists, tolFactor) {
+    var all = [];
+    (cellLists || []).forEach(function (cells, bandIdx) {
+      (cells || []).forEach(function (c) {
+        c.band = bandIdx;
+        all.push(c);
+      });
+    });
+    if (!all.length) return [];
+    var h = median(all.map(function (c) { return c.h; })) || 12;
+    var tol = Math.max(h * (tolFactor || 1.1), 10);
+    all.sort(function (a, b) { return a.cx - b.cx; });
+    var cols = [], cur = null, prevCx = null;
+    all.forEach(function (c) {
+      if (cur && (c.cx - prevCx) <= tol) cur.cells.push(c);
+      else { cur = { cells: [c] }; cols.push(cur); }
+      prevCx = c.cx;
+    });
+    cols.forEach(function (col) {
+      col.x0 = Math.min.apply(null, col.cells.map(function (c) { return c.x0; }));
+      col.x1 = Math.max.apply(null, col.cells.map(function (c) { return c.x1; }));
+      col.cx = col.cells.reduce(function (s, c) { return s + c.cx; }, 0) / col.cells.length;
+      var seen = {};
+      col.cells.forEach(function (c) { seen[c.band] = 1; });
+      col.bands = Object.keys(seen).length;
+      col.width = Math.max(1, col.x1 - col.x0);
+    });
+    return cols;
+  }
+
+  function scoreColumn(col) {
+    var st = { n: 0, grade: 0, code: 0, num: 0, letter: 0, arabic: 0, bands: col.bands || 0, width: col.width };
+    col.cells.forEach(function (c) {
+      if (!c.text) return;
+      st.n++;
+      if (fuzzyGrade(c.text)) st.grade++;
+      if (isCode(c.text) || /[A-Za-z]{1,4}\s?-?\s?\d{2,4}/.test(c.text)) st.code++;
+      if (/^\d{1,2}$/.test(c.text) && Number(c.text) > 0 && Number(c.text) <= 12) st.num++;
+      if (c.text.length === 1 && /^[CEMRO]$/i.test(c.text)) st.letter++;
+      if (hasArabic(c.text)) st.arabic++;
+    });
+    return st;
+  }
+
+  /* اختيار الأعمدة: التقدير أولاً (أوضح بصمة)، وبعده الكود، وبعده الوزن */
+  function pickLatinRoles(cols, stats, nBands, pageWidth) {
+    var roles = { grade: -1, code: -1, weight: -1 };
+    var used = {};
+    var minHits = Math.max(2, Math.ceil(nBands * 0.3));
+    var maxWidth = pageWidth * 0.28;
+
+    function best(key, min) {
+      var idx = -1, score = 0;
+      stats.forEach(function (s, i) {
+        if (used[i]) return;
+        if (s.width > maxWidth) return;
+        var v = s[key];
+        if (v > score) { score = v; idx = i; }
+      });
+      return (idx >= 0 && score >= min) ? idx : -1;
+    }
+
+    roles.grade = best('grade', minHits);
+    if (roles.grade >= 0) used[roles.grade] = 1;
+    roles.code = best('code', minHits);
+    if (roles.code >= 0) used[roles.code] = 1;
+    roles.weight = best('num', minHits);
+    if (roles.weight >= 0) used[roles.weight] = 1;
+    return roles;
+  }
+
+  function cleanGradeCell(s) {
+    var raw = stripMarks(s);
+    if (!raw) return '';
+    var g = fuzzyGrade(raw);
+    if (g) return g;
+    var parts = raw.split(/\s+/);
+    for (var i = 0; i < parts.length; i++) {
+      var p = fuzzyGrade(parts[i]);
+      if (p) return p;
+    }
+    return '';
+  }
+
+  function cleanCodeCell(s) {
+    var raw = stripMarks(s);
+    if (!raw) return '';
+    if (isCode(raw)) return canonCode(raw);
+    var m = raw.match(/([A-Za-z]{1,4})\s?-?\s?(\d{2,4})/);
+    return m ? canonCode(m[1] + ' ' + m[2]) : '';
+  }
+
+  function cleanWeightCell(s) {
+    var raw = stripMarks(s);
+    if (!raw) return '';
+    var m = raw.match(/\d{1,2}/);
+    if (!m) return '';
+    var n = Number(m[0]);
+    return n > 0 && n <= 12 ? String(n) : '';
+  }
+
+  /* ---------- دمج القراءتين في صفوف ---------- */
+
+  function rowsFromPasses(engWords, araWords, opts) {
+    opts = opts || {};
+    var dbg = opts.debug || null;
+    var engBands = groupBands(engWords);
+    var araBands = groupBands(araWords);
+    if (!engBands.length) return [];
+
+    var engCells = engBands.map(function (b) { return splitBandCells(b); });
+    var araCells = araBands.map(function (b) { return splitBandCells(b); });
+
+    var pageW = 0;
+    (engWords || []).forEach(function (w) { if (w.x1 > pageW) pageW = w.x1; });
+    (araWords || []).forEach(function (w) { if (w.x1 > pageW) pageW = w.x1; });
+
+    var cols = clusterCellCenters(engCells);
+    var stats = cols.map(scoreColumn);
+    var roles = pickLatinRoles(cols, stats, engBands.length, pageW || 1);
+
+    if (dbg) {
+      dbg.engWords = (engWords || []).length;
+      dbg.araWords = (araWords || []).length;
+      dbg.engBands = engBands.length;
+      dbg.araBands = araBands.length;
+      dbg.cols = stats.map(function (s, i) {
+        return { i: i, x0: Math.round(cols[i].x0), x1: Math.round(cols[i].x1),
+                 bands: s.bands, grade: s.grade, code: s.code, num: s.num,
+                 arabic: s.arabic, width: Math.round(s.width) };
+      });
+      dbg.roles = roles;
+    }
+
+    // ربط شريط العربي بأقرب شريط إنجليزي (أكبر تداخل رأسي)
+    function matchAraBand(engBand) {
+      var best = -1, bestOverlap = 0;
+      for (var i = 0; i < araBands.length; i++) {
+        var a = araBands[i];
+        var ov = Math.min(engBand.y1, a.y1) - Math.max(engBand.y0, a.y0);
+        if (ov > bestOverlap) { bestOverlap = ov; best = i; }
+      }
+      var minH = engBand.y1 - engBand.y0;
+      return bestOverlap > Math.max(3, minH * 0.35) ? best : -1;
+    }
+
+    function cellForRole(cells, role) {
+      if (role < 0) return null;
+      var col = cols[role];
+      var hit = null, bestDist = Infinity;
+      cells.forEach(function (c) {
+        var pad = c.h * 0.5;
+        if (c.cx >= col.x0 - pad && c.cx <= col.x1 + pad) {
+          var d = Math.abs(c.cx - col.cx);
+          if (d < bestDist) { bestDist = d; hit = c; }
+        }
+      });
+      return hit;
+    }
+
+    function inLatinColumn(word, cells) {
+      for (var r = 0; r < 3; r++) {
+        var role = [roles.grade, roles.code, roles.weight][r];
+        if (role < 0) continue;
+        var col = cols[role];
+        if (word.cx >= col.x0 - word.h * 0.5 && word.cx <= col.x1 + word.h * 0.5) return true;
+      }
+      return false;
+    }
+
+    var rows = [];
+    for (var bi = 0; bi < engBands.length; bi++) {
+      var e = engCells[bi];
+      var ai = matchAraBand(engBands[bi]);
+      var a = ai >= 0 ? araCells[ai] : null;
+      var row = { code: '', name: '', weight: '', grade: '', type: '', flags: [], conf: {} };
+
+      var gCell = cellForRole(e, roles.grade);
+      var cCell = cellForRole(e, roles.code);
+      var wCell = cellForRole(e, roles.weight);
+      if (cCell && !cleanCodeCell(cCell.text)) cCell = null;
+      if (gCell) { row.grade = cleanGradeCell(gCell.text); row.conf.grade = gCell.conf; }
+      if (cCell) { row.code = cleanCodeCell(cCell.text); row.conf.code = cCell.conf; }
+      if (wCell) { row.weight = cleanWeightCell(wCell.text); row.conf.weight = wCell.conf; }
+
+      // شبكة أمان: لو خانة فاضية، دوّر في خلايا نفس الصف
+      if (!row.grade || !row.code || !row.weight) {
+        e.forEach(function (cell) {
+          if (!row.grade && fuzzyGrade(cell.text)) { row.grade = cleanGradeCell(cell.text); row.conf.grade = cell.conf; }
+          else if (!row.code) { var cc = cleanCodeCell(cell.text); if (cc) { row.code = cc; row.conf.code = cell.conf; } }
+          else if (!row.weight && /^\d{1,2}$/.test(cell.text) && !row.weight) {
+            var wv = cleanWeightCell(cell.text);
+            if (wv) { row.weight = wv; row.conf.weight = cell.conf; }
+          }
+        });
+      }
+
+      // الاسم: الكلمات العربي في الصف اللي مش داخلة في أعمدة الكود/الوزن/التقدير
+      var nameWords = [], nameConf = 0;
+      if (a) {
+        a.forEach(function (cell) {
+          cell.words.forEach(function (w) {
+            if (!hasArabic(w.t)) return;
+            if (inLatinColumn(w, e)) return;
+            nameWords.push(w);
+          });
+        });
+      }
+      if (nameWords.length) {
+        nameWords.sort(function (p, q) { return q.cx - p.cx; });
+        row.name = joinCell(nameWords, true);
+        nameConf = Math.round(nameWords.reduce(function (s, w) { return s + w.conf; }, 0) / nameWords.length);
+        row.conf.name = nameConf;
+      } else if (e.length) {
+        // ترانزكريبت إنجليزي أو القراءة العربية فشلت: أطول خلية مش مستخدمة
+        var longest = null;
+        e.forEach(function (cell) {
+          if (!cell.text) return;
+          if (cell === gCell || cell === cCell || cell === wCell) return;
+          if (isCode(cell.text) || fuzzyGrade(cell.text)) return;
+          if (!longest || cell.text.length > longest.text.length) longest = cell;
+        });
+        if (longest) { row.name = longest.text; row.conf.name = longest.conf; }
+      }
+
+      rows.push(withConfidence(finishRow(row)));
+    }
+
+    // شبكة أمان أخيرة: مفيش أعمدة مفهومة → الطريقة القديمة
+    if (!rows.filter(function (r) { return r.ok; }).length) {
+      var legacy = [];
+      engBands.forEach(function (band) {
+        if (band.words.length < 2) return;
+        legacy.push(withConfidence(rowFromOrderedCells(band.words.map(function (w) {
+          return { s: w.t, x: w.cx };
+        }))));
+      });
+      if (legacy.filter(function (r) { return r.ok; }).length > rows.filter(function (r) { return r.ok; }).length) {
+        rows = legacy;
+      }
+    }
+
+    var final = dropNonCourses(rows);
+    if (dbg) dbg.rows = final.length;
+    return final;
+  }
+
+  function joinCell(words, rtl) {
+    var s = '', prev = null;
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      if (!prev) { s = w.t; prev = w; continue; }
+      var gap = rtl ? (prev.x0 - w.x1) : (w.x0 - prev.x1);
+      var tight = gap < Math.max(2, (prev.h || 12) * 0.3);
+      if (tight && /^[+\-]$/.test(w.t)) s += w.t;
+      else s += ' ' + w.t;
+      prev = w;
+    }
+    return s.trim();
+  }
+
+  var HEADER_RE = /المجموع|المعدل|الفصل|الطالب|الجامعة|المعهد|كود المادة|اسم المادة|الوحدات|التقدير|الساعات|الرمز|الدرجة/;
+
+  function dropNonCourses(rows) {
+    return rows.filter(function (r) {
+      var looksHeader = HEADER_RE.test(r.name || '') && !r.grade;
+      if (looksHeader) return false;
+      if (!r.code && !r.grade && !r.weight) return false;
+      return true;
+    });
+  }
+
+  function withConfidence(row) {
+    var thresholds = { grade: 55, code: 55, weight: 55, name: 45 };
+    ['grade', 'code', 'weight', 'name'].forEach(function (f) {
+      var conf = row.conf && row.conf[f];
+      if (!row[f] || conf == null) return;
+      if (conf < thresholds[f]) row.flags.push('low' + f);
+    });
+    row.lowConfidence = row.flags.some(function (f) { return f.indexOf('low') === 0; });
+    return row;
+  }
+
+  /* =====================================================================
+     تحضير الصورة في المتصفح: رمادي، تعديل ميل، كشف حدود الجدول
+     ===================================================================== */
+
+  function loadImageEl(source) {
+    return new Promise(function (resolve, reject) {
+      var url = typeof source === 'string' ? source : URL.createObjectURL(source);
+      var img = new Image();
+      img.onload = function () {
+        if (typeof source !== 'string') URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = function () {
+        if (typeof source !== 'string') URL.revokeObjectURL(url);
+        reject(new Error('الصورة مش مقروءة'));
+      };
+      img.src = url;
+    });
+  }
+
+  function loadBitmap(source) {
+    if (typeof createImageBitmap === 'function' && typeof Blob !== 'undefined' && source instanceof Blob) {
+      return createImageBitmap(source).catch(function () { return loadImageEl(source); });
+    }
+    return loadImageEl(source);
+  }
+
+  function grayFromCanvas(canvas) {
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width, h = canvas.height;
+    var data = ctx.getImageData(0, 0, w, h).data;
+    var out = new Float32Array(w * h);
+    for (var i = 0, p = 0; i < out.length; i++, p += 4) {
+      out[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    }
+    return out;
+  }
+
+  function otsuArray(gray) {
+    var hist = new Uint32Array(256);
+    var i;
+    for (i = 0; i < gray.length; i++) {
+      var v = gray[i] < 0 ? 0 : (gray[i] > 255 ? 255 : gray[i] | 0);
+      hist[v]++;
+    }
+    var total = gray.length, sum = 0;
+    for (i = 0; i < 256; i++) sum += i * hist[i];
+    var sumB = 0, wB = 0, best = -1, thr = 128;
+    for (i = 0; i < 256; i++) {
+      wB += hist[i];
+      if (!wB) continue;
+      var wF = total - wB;
+      if (!wF) break;
+      sumB += i * hist[i];
+      var mB = sumB / wB, mF = (sum - sumB) / wF;
+      var v2 = wB * wF * (mB - mF) * (mB - mF);
+      if (v2 > best) { best = v2; thr = i; }
+    }
+    return thr;
+  }
+
+  function grayStats(gray) {
+    var hist = new Uint32Array(256);
+    for (var i = 0; i < gray.length; i++) {
+      var v = gray[i] < 0 ? 0 : (gray[i] > 255 ? 255 : gray[i] | 0);
+      hist[v]++;
+    }
+    var total = gray.length, acc = 0, p2 = 0, p98 = 255, medianV = 128;
+    var seen = false;
+    for (var g = 0; g < 256; g++) {
+      acc += hist[g];
+      if (!seen && acc >= total * 0.02) { p2 = g; seen = true; }
+      if (acc >= total * 0.5 && medianV === 128) medianV = g;
+      if (acc >= total * 0.98) { p98 = g; break; }
+    }
+    return { p2: p2, p98: p98, median: medianV };
+  }
+
+  function shearScore(bin, w, h, t) {
+    var off = t < 0 ? Math.ceil(-t * w) : 0;
+    var size = h + Math.ceil(Math.abs(t) * w) + 2;
+    var prof = new Float32Array(size);
+    for (var y = 0; y < h; y++) {
+      var row = y * w;
+      for (var x = 0; x < w; x++) {
+        if (!bin[row + x]) continue;
+        var yy = y + Math.round(t * x) + off;
+        if (yy >= 0 && yy < size) prof[yy]++;
+      }
+    }
+    var mean = 0, i;
+    for (i = 0; i < size; i++) mean += prof[i];
+    mean /= size;
+    var v = 0;
+    for (i = 0; i < size; i++) { var d = prof[i] - mean; v += d * d; }
+    return v / size;
+  }
+
+  /* زاوية الميل بالدرجات (موجب = عكس عقارب الساعة)، زي rotate بتاعة PIL */
+  function estimateSkew(gray, w, h) {
+    var step = Math.max(1, Math.round(w / 500));
+    var sw = Math.floor(w / step), sh = Math.floor(h / step);
+    if (sw < 60 || sh < 30) return 0;
+    var small = new Float32Array(sw * sh);
+    for (var y = 0; y < sh; y++) {
+      for (var x = 0; x < sw; x++) small[y * sw + x] = gray[(y * step) * w + (x * step)];
+    }
+    var thr = otsuArray(small);
+    var bin = new Uint8Array(sw * sh);
+    for (var i = 0; i < small.length; i++) bin[i] = small[i] < thr ? 1 : 0;
+
+    var maxT = Math.tan(10 * Math.PI / 180);
+    var coarse = maxT / 20;
+    var bestT = 0, bestScore = -1, t;
+    for (t = -maxT; t <= maxT + 1e-9; t += coarse) {
+      var s = shearScore(bin, sw, sh, t);
+      if (s > bestScore) { bestScore = s; bestT = t; }
+    }
+    for (t = bestT - coarse; t <= bestT + coarse + 1e-9; t += coarse / 4) {
+      var s2 = shearScore(bin, sw, sh, t);
+      if (s2 > bestScore) { bestScore = s2; bestT = t; }
+    }
+    var deg = Math.atan(bestT) * 180 / Math.PI;
+    return Math.abs(deg) < 0.35 ? 0 : deg;
+  }
+
+  /* دوران الصورة عكس عقارب الساعة بـ ccwDeg */
+  function rotateCanvas(canvas, ccwDeg) {
+    var rad = -ccwDeg * Math.PI / 180; // canvas rotate موجب = مع عقارب الساعة
+    var w = canvas.width, h = canvas.height;
+    var cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+    var out = document.createElement('canvas');
+    out.width = Math.ceil(w * cos + h * sin);
+    out.height = Math.ceil(w * sin + h * cos);
+    var ctx = out.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.translate(out.width / 2, out.height / 2);
+    ctx.rotate(rad);
+    ctx.drawImage(canvas, -w / 2, -h / 2);
+    return out;
+  }
+
+  /* حدود الجدول: صفوف فيها خط أفقي طويل. بترجع null لو مفيش جدول واضح. */
+  function detectTableBox(gray, w, h) {
+    var thr = otsuArray(gray);
+    var minLen = Math.round(w * 0.22);
+    var ruleRows = [];
+    for (var y = 0; y < h; y++) {
+      var row = y * w, run = 0, best = 0;
+      for (var x = 0; x < w; x++) {
+        if (gray[row + x] < thr) { run++; if (run > best) best = run; }
+        else run = 0;
+      }
+      if (best >= minLen) ruleRows.push(y);
+    }
+    if (ruleRows.length < 3) return null;
+    var groups = [], cur = [ruleRows[0]];
+    var joinGap = Math.max(2, Math.round(h * 0.012));
+    for (var i = 1; i < ruleRows.length; i++) {
+      if (ruleRows[i] - cur[cur.length - 1] <= joinGap) cur.push(ruleRows[i]);
+      else { groups.push(cur); cur = [ruleRows[i]]; }
+    }
+    groups.push(cur);
+    if (groups.length < 3) return null;
+    var top = groups[0][0], bottom = groups[groups.length - 1][groups[groups.length - 1].length - 1];
+    if (bottom - top < h * 0.08) return null;
+
+    var minX = w, maxX = 0;
+    for (var yy = top; yy <= bottom; yy++) {
+      for (var xx = 0; xx < w; xx++) {
+        if (gray[yy * w + xx] < thr) {
+          if (xx < minX) minX = xx;
+          if (xx > maxX) maxX = xx;
+        }
+      }
+    }
+    if (maxX <= minX) return null;
+    var mx = Math.round(w * 0.02), my = Math.round(h * 0.01);
+    var box = {
+      x: Math.max(0, minX - mx),
+      y: Math.max(0, top - my),
+      w: Math.min(w, maxX + mx) - Math.max(0, minX - mx),
+      h: Math.min(h, bottom + my) - Math.max(0, top - my)
+    };
+    var areaFrac = (box.w * box.h) / (w * h);
+    if (areaFrac < 0.12 || areaFrac > 0.94) return null;
+    return box;
+  }
+
+  function canvasToBlob(canvas) {
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (b) { b ? resolve(b) : reject(new Error('مش قادر أجهّز الصورة')); }, 'image/png');
+    });
+  }
+
+  function preprocess(source, progress) {
+    progress = progress || function () {};
+    return loadBitmap(source).then(function (img) {
+      var w0 = img.width || img.naturalWidth, h0 = img.height || img.naturalHeight;
+      if (!w0 || !h0) throw new Error('الصورة مش مقروءة');
+
+      var scale = 1;
+      if (w0 < 1600) scale = Math.min(3, 2200 / w0);
+      else if (w0 > 3200) scale = 2600 / w0;
+      var cw = Math.max(1, Math.round(w0 * scale)), ch = Math.max(1, Math.round(h0 * scale));
+
+      var canvas = document.createElement('canvas');
+      canvas.width = cw; canvas.height = ch;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.drawImage(img, 0, 0, cw, ch);
+
+      var gray = grayFromCanvas(canvas);
+      var stats = grayStats(gray);
+      var contrast = false, brightened = false;
+      // تمديد التباين بحذر: بس لما الصورة فعلاً باهتة (فرق الأطراف ضيق)
+      if (stats.median < 120 && stats.p98 > 40) {
+        // صورة ضلمة: نرفع الإضاءة بجاما قبل أي حاجة
+        var gamma = stats.median < 60 ? 0.55 : 0.75;
+        for (var gi = 0; gi < gray.length; gi++) {
+          var gv = gray[gi] / 255;
+          gray[gi] = Math.pow(gv > 0 ? gv : 0, gamma) * 255;
+        }
+        stats = grayStats(gray);
+        brightened = true;
+      }
+      // تمديد تباين خفيف جداً وبس للصور الباهتة فعلاً (فرق الأطراف < 60)
+      if (stats.p98 - stats.p2 < 60 && stats.p98 > stats.p2 + 10) {
+        var lo = stats.p2, hi = stats.p98;
+        for (var i = 0; i < gray.length; i++) {
+          var v = 8 + (gray[i] - lo) * 239 / (hi - lo);
+          gray[i] = v < 0 ? 0 : (v > 255 ? 255 : v);
+        }
+        contrast = true;
+      }
+
+      var gcanvas = document.createElement('canvas');
+      gcanvas.width = cw; gcanvas.height = ch;
+      var gctx = gcanvas.getContext('2d');
+      var id = gctx.createImageData(cw, ch);
+      for (var j = 0, p = 0; j < gray.length; j++, p += 4) {
+        var g = gray[j] < 0 ? 0 : (gray[j] > 255 ? 255 : gray[j] | 0);
+        id.data[p] = id.data[p + 1] = id.data[p + 2] = g;
+        id.data[p + 3] = 255;
+      }
+      gctx.putImageData(id, 0, 0);
+
+      // estimateSkew بيرجع زاوية الميل نفسها، فالتصحيح دوران عكسها
+      var skewGray = gray;
+      if (!contrast) {
+        var sStats = grayStats(gray);
+        if (sStats.p98 > sStats.p2 + 10) {
+          skewGray = new Float32Array(gray.length);
+          var sLo = sStats.p2, sHi = sStats.p98;
+          for (var k = 0; k < gray.length; k++) {
+            var sv = (gray[k] - sLo) * 255 / (sHi - sLo);
+            skewGray[k] = sv < 0 ? 0 : (sv > 255 ? 255 : sv);
+          }
+        }
+      }
+      var angle = estimateSkew(skewGray, cw, ch);
+      var deskewed = gcanvas;
+      if (angle !== 0 && Math.abs(angle) <= 12) {
+        deskewed = rotateCanvas(gcanvas, -angle);
+      }
+
+      progress(0.08, 'بجهّز الصورة');
+      var box = null;
+      var dw = deskewed.width, dh = deskewed.height;
+      var dgray = grayFromCanvas(deskewed);
+      box = detectTableBox(dgray, dw, dh);
+
+      var finalCanvas = deskewed;
+      if (box) {
+        var totalInk = 0, boxInk = 0;
+        for (var q = 0; q < dgray.length; q++) if (dgray[q] < 140) totalInk++;
+        for (var by = box.y; by < box.y + box.h; by++) {
+          for (var bx = box.x; bx < box.x + box.w; bx++) {
+            if (dgray[by * dw + bx] < 140) boxInk++;
+          }
+        }
+        if (totalInk && boxInk / totalInk < 0.6) box = null;
+      }
+      if (box) {
+        var c2 = document.createElement('canvas');
+        c2.width = box.w; c2.height = box.h;
+        c2.getContext('2d').drawImage(deskewed, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+        finalCanvas = c2;
+      }
+
+      var meta = {
+        brightened: brightened,
+        angle: Math.round(angle * 100) / 100,
+        cropped: !!box,
+        contrast: contrast,
+        size: cw + 'x' + ch,
+        scale: Math.round(scale * 100) / 100
+      };
+
+      return Promise.all([canvasToBlob(finalCanvas), canvasToBlob(gcanvas)]).then(function (blobs) {
+        return { blob: blobs[0], rawBlob: blobs[1], meta: meta };
+      });
+    });
+  }
+
+  /* ---------- تشغيل القراءة ---------- */
+
+  function readPass(getWorker, lang, blob, psm) {
+    return Promise.resolve(getWorker()).then(function (w) {
+      var oem = (typeof Tesseract !== 'undefined' && Tesseract.OEM && Tesseract.OEM.LSTM_ONLY) || 1;
+      var prep = (typeof w.reinitialize === 'function') ? w.reinitialize(lang, oem, {}) : Promise.resolve();
+      return prep.then(function () {
+        return w.setParameters({ tessedit_pageseg_mode: String(psm), preserve_interword_spaces: '1' });
+      }).then(function () {
+        return w.recognize(blob, {}, { text: true, blocks: true });
+      }).then(function (res) {
+        var d = (res && res.data) || {};
+        return { words: wordsFromBlocks(d.blocks), text: d.text || '' };
+      });
+    });
+  }
+
+  function readBoth(getWorker, blob, psm, progress) {
+    progress = progress || function () {};
+    var out = {};
+    return readPass(getWorker, 'eng', blob, psm).then(function (eng) {
+      out.eng = eng;
+      progress(null, 'بقري الأكواد والتقديرات');
+      return readPass(getWorker, 'ara', blob, psm);
+    }).then(function (ara) {
+      out.ara = ara;
+      return out;
+    });
+  }
+
+  function photoRows(source, opts) {
+    opts = opts || {};
+    var getWorker = opts.getWorker;
+    var progress = opts.onProgress || function () {};
+    if (typeof getWorker !== 'function') return Promise.reject(new Error('محرك القراءة مش متاح'));
+
+    var dbgInfo = opts.debug ? {} : null;
+    return preprocess(source, progress).then(function (prep) {
+      var attempts = [
+        { blob: prep.blob, psm: 6 },
+        { blob: prep.rawBlob, psm: 6 },
+        { blob: prep.blob, psm: 4 },
+        { blob: prep.rawBlob, psm: 4 },
+        { blob: prep.rawBlob, psm: 3 }
+      ];
+      var best = null, i = 0;
+      function next() {
+        if (i >= attempts.length) return Promise.resolve(best || { rows: [], meta: prep.meta });
+        var at = attempts[i++];
+        return readBoth(getWorker, at.blob, at.psm, progress).then(function (res) {
+          var rows = rowsFromPasses(res.eng.words, res.ara.words, { debug: dbgInfo });
+          var okCount = rows.filter(function (r) { return r.ok; }).length;
+          if (!best || okCount > best.okCount) {
+            best = { rows: rows, okCount: okCount, meta: prep.meta };
+            if (dbgInfo) best.meta.debug = dbgInfo;
+          }
+          if (okCount >= 6) return best;
+          return next();
+        });
+      }
+      return next();
+    }).then(function (b) {
+      return { rows: b.rows, meta: b.meta };
+    });
+  }
+
   var api = {
     GRADES: GRADES,
     nfkc: nfkc,
@@ -410,7 +1179,18 @@
     rowsFromOcrWords: rowsFromOcrWords,
     dedupe: dedupe,
     toCourse: toCourse,
-    summary: summary
+    summary: summary,
+    /* مسار الصور */
+    wordsFromBlocks: wordsFromBlocks,
+    groupBands: groupBands,
+    splitBandCells: splitBandCells,
+    clusterCellCenters: clusterCellCenters,
+    pickLatinRoles: pickLatinRoles,
+    rowsFromPasses: rowsFromPasses,
+    estimateSkew: estimateSkew,
+    detectTableBox: detectTableBox,
+    preprocess: preprocess,
+    photoRows: photoRows
   };
 
   global.GPAImport = api;
