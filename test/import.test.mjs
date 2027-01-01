@@ -255,6 +255,103 @@ check('imageTooBig: بيوقف الأبعاد المستحيلة', () => {
   ok(!imageTooBig(1654, 2339), 'صفحة A4 المفروض تعدي');
 });
 
+/* ---------------- الحدود قبل فك التشفير (checkImageSize) ---------------- */
+
+// JPEG حقيقي ممكن يكون فيه مقاطع APP طويلة (EXIF/ICC) قبل SOF. الهيدر
+// مكانه مش أول 64 كيلو، فالقراءة لازم تغطي أكتر من كده وتفشل بأمان لو مش لاقياه.
+function jpegWithSofAt(offset, w, h) {
+  const b = Buffer.alloc(offset + 30);
+  b[0] = 0xff; b[1] = 0xd8;
+  let i = 2;
+  while (i + 30 < offset) {
+    const len = Math.min(65533, offset - i - 2);
+    b[i] = 0xff; b[i + 1] = 0xe2;
+    b.writeUInt16BE(len + 2, i + 2);
+    i += 2 + len + 2;
+  }
+  b[i] = 0xff; b[i + 1] = 0xc0; b.writeUInt16BE(17, i + 2);
+  b[i + 4] = 8; b.writeUInt16BE(h, i + 5); b.writeUInt16BE(w, i + 7);
+  return new Uint8Array(b);
+}
+
+function blobOf(bytes) {
+  return new Blob([bytes]);
+}
+
+async function checkAsync(name, fn) {
+  try {
+    await fn();
+    passed++;
+  } catch (err) {
+    failures.push(name + ': ' + err.message);
+  }
+}
+
+async function rejectMessage(blob) {
+  try {
+    await api.checkImageSize(blob);
+    return null;
+  } catch (err) {
+    return { message: err.message, guard: err.guard };
+  }
+}
+
+await checkAsync('checkImageSize: JPEG بيقرا SOF بعد أول 64 كيلو', async () => {
+  const bytes = jpegWithSofAt(100 * 1024, 12000, 12000);
+  eq(parseImageSize(bytes.subarray(0, 65536)).width, 0);
+  const info = parseImageSize(bytes);
+  eq(info.width, 12000);
+  eq(info.height, 12000);
+  const refused = await rejectMessage(blobOf(bytes));
+  ok(refused, 'المفروض يترفض');
+  eq(refused.guard, true);
+});
+
+await checkAsync('checkImageSize: JPEG مقدرناش نقرا أبعاده بيترفض (fail closed)', async () => {
+  const broken = new Uint8Array(200);
+  broken[0] = 0xff; broken[1] = 0xd8;
+  for (let i = 2; i < 200; i++) broken[i] = 0x00;
+  const refused = await rejectMessage(blobOf(broken));
+  ok(refused, 'JPEG من غير SOF المفروض يترفض قبل فك التشفير');
+  eq(refused.guard, true);
+  ok(refused.message.indexOf('أبعاد') !== -1, refused.message);
+});
+
+await checkAsync('checkImageSize: PNG بهيدر مش IHDR بيترفض', async () => {
+  const b = Buffer.alloc(64);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+  b.writeUInt32BE(13, 8);
+  b.write('JUNK', 12);
+  b.writeUInt32BE(10, 16);
+  b.writeUInt32BE(10, 20);
+  const info = parseImageSize(new Uint8Array(b));
+  eq(info.width, 0);
+  const refused = await rejectMessage(blobOf(b));
+  ok(refused && refused.guard, 'المفروض يترفض');
+});
+
+await checkAsync('checkImageSize: PNG 64 ميجابكسل بيترفض', async () => {
+  const refused = await rejectMessage(blobOf(pngHeader(8000, 8000)));
+  ok(refused, '8000×8000 فوق سقف 40 ميجابكسل');
+  eq(refused.guard, true);
+});
+
+await checkAsync('checkImageSize: صورة موبايل عادية بتعدي', async () => {
+  const info = await api.checkImageSize(blobOf(pngHeader(1654, 2339)));
+  eq(info.width, 1654);
+  eq(info.height, 2339);
+});
+
+await checkAsync('checkImageSize: أبعاد مستحيلة بتترفض', async () => {
+  const refused = await rejectMessage(blobOf(pngHeader(0x7fffffff, 0x7fffffff)));
+  ok(refused && refused.guard, 'المفروض يترفض');
+});
+
+await checkAsync('checkImageSize: نوع مش معروف بيرجع null (التحقق بعده)', async () => {
+  const info = await api.checkImageSize(blobOf(new Uint8Array(200).fill(7)));
+  eq(info, null);
+});
+
 console.log('نجح ' + passed + ' اختبار');
 if (failures.length) {
   console.log('فشل ' + failures.length + ':');
