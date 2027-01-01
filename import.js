@@ -6,6 +6,9 @@
 (function (global) {
   'use strict';
 
+  /* اللغة: نفس قاموس الصفحة. لو مش موجود (تشغيل في Node) النص بيفضل زي ما هو. */
+  function T(s){ return (typeof global.__gpaT === 'function') ? global.__gpaT(s) : s; }
+
   var GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C-', 'C', 'D+', 'D-', 'D', 'F', 'P', 'W', 'I'];
   var CODE_RE = /^([A-Za-z]{1,4})\s*-?\s*(\d{2,4})$/;
   var NUM_RE = /^\d{1,3}(\.\d{1,2})?$/;
@@ -94,11 +97,11 @@
   }
 
   function tooBigMessage(w, h) {
-    return 'أبعاد الصورة ' + w + '×' + h + ' أكبر من اللي ينفع يتقرا على الجهاز. صغّرها أو صوّر الجدول لوحده.';
+    return T('أبعاد الصورة ') + w + '×' + h + T(' أكبر من اللي ينفع يتقرا على الجهاز. صغّرها أو صوّر الجدول لوحده.');
   }
 
   function unknownSizeMessage() {
-    return 'مش قادر أتأكد من أبعاد الصورة دي، فمش هفتحها. حوّلها لـ JPG أو PNG عادي وجرب تاني.';
+    return T('مش قادر أتأكد من أبعاد الصورة دي، فمش هفتحها. حوّلها لـ JPG أو PNG عادي وجرب تاني.');
   }
 
   /* أخطاء الحدود دي رسالتها للمستخدم جاهزة: الصفحة بتعرضها زي ما هي
@@ -123,7 +126,7 @@
       if (imageTooBig(info.width, info.height)) throw guardError(tooBigMessage(info.width, info.height));
       var ratio = info.width / info.height;
       if (ratio > IMAGE_LIMITS.rejectRatio || ratio < 1 / IMAGE_LIMITS.rejectRatio) {
-        throw guardError('الصورة أبعادها غريبة (' + info.width + '×' + info.height + ') — صوّر صفحة الترانزكريبت عادية.');
+        throw guardError(T('الصورة أبعادها غريبة (') + info.width + '×' + info.height + T(') — صوّر صفحة الترانزكريبت عادية.'));
       }
       return info;
     });
@@ -158,7 +161,7 @@
       .replace(/[\uFB50-\uFDFF\uFE70-\uFEFF]/g, function (ch) {
         try { return ch.normalize('NFKC'); } catch (e) { return ch; }
       })
-      .replace(/[\u0660-\u0669]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+      .replace(/[\u0660-\u0669]/g, function (d) { return String(T('٠١٢٣٤٥٦٧٨٩').indexOf(d)); })
       .replace(/\u0640/g, '')
       .replace(/\s+/g, ' ')
       .trim();
@@ -364,7 +367,7 @@
     if (/^[ABCD][CETX]$/.test(up)) return up.charAt(0);
     if (/^[ABCDFP]$/.test(up)) return up;
     if (up === '0' || up === 'O') return 'D';
-    if (raw === 'م') return 'P';
+    if (raw === T('م')) return 'P';
     if (/^[ABCD][+-][A-Z]$/.test(up)) return up.slice(0, 2);
     return '';
   }
@@ -514,7 +517,7 @@
   function toCourse(row, scale, system) {
     var course = {
       code: row.code || '',
-      name: row.name || row.code || 'مادة',
+      name: row.name || row.code || T('مادة'),
       weight: row.weight === '' || row.weight == null ? '' : String(row.weight),
       status: 'done',
       grade: row.grade || '',
@@ -951,7 +954,7 @@
       };
       img.onerror = function () {
         if (typeof source !== 'string') URL.revokeObjectURL(url);
-        reject(new Error('الصورة مش مقروءة'));
+        reject(new Error(T('الصورة مش مقروءة')));
       };
       img.src = url;
     });
@@ -1133,7 +1136,7 @@
 
   function canvasToBlob(canvas) {
     return new Promise(function (resolve, reject) {
-      canvas.toBlob(function (b) { b ? resolve(b) : reject(new Error('مش قادر أجهّز الصورة')); }, 'image/png');
+      canvas.toBlob(function (b) { b ? resolve(b) : reject(new Error(T('مش قادر أجهّز الصورة'))); }, 'image/png');
     });
   }
 
@@ -1144,7 +1147,7 @@
     var plan = (info && info.width && info.height) ? targetSize(info.width, info.height) : null;
     return loadBitmap(source, plan).then(function (img) {
       var w0 = img.width || img.naturalWidth, h0 = img.height || img.naturalHeight;
-      if (!w0 || !h0) throw new Error('الصورة مش مقروءة');
+      if (!w0 || !h0) throw new Error(T('الصورة مش مقروءة'));
       if (!plan) {
         // نوع مش معروف قبل فك التشفير (HEIC مثلًا): بنتحقق بعد ما نعرف الأبعاد
         if (imageTooBig(w0, h0)) throw new Error(tooBigMessage(w0, h0));
@@ -1215,7 +1218,7 @@
         deskewed = rotateCanvas(gcanvas, -angle);
       }
 
-      progress(0.08, 'بجهّز الصورة');
+      progress(0.08, T('بجهّز الصورة'));
       var box = null;
       var dw = deskewed.width, dh = deskewed.height;
       // لو مفيش ميل، الكانفاس الرمادي هو نفسه اللي اتقري منه: من غير قراءة تانية
@@ -1284,7 +1287,7 @@
     var out = {};
     return readPass(getWorker, 'eng', blob, psm).then(function (eng) {
       out.eng = eng;
-      progress(null, 'بقري الأكواد والتقديرات');
+      progress(null, T('بقري الأكواد والتقديرات'));
       return readPass(getWorker, 'ara', blob, psm);
     }).then(function (ara) {
       out.ara = ara;
@@ -1296,7 +1299,7 @@
     opts = opts || {};
     var getWorker = opts.getWorker;
     var progress = opts.onProgress || function () {};
-    if (typeof getWorker !== 'function') return Promise.reject(new Error('محرك القراءة مش متاح'));
+    if (typeof getWorker !== 'function') return Promise.reject(new Error(T('محرك القراءة مش متاح')));
 
     var dbgInfo = opts.debug ? {} : null;
     // كل محاولة = قراءتين (إنجليزي + عربي). على موبايل بطيء الخمس محاولات
@@ -1378,3 +1381,4 @@
   global.GPAImport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+
