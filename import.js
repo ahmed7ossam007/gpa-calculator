@@ -11,6 +11,124 @@
   var NUM_RE = /^\d{1,3}(\.\d{1,2})?$/;
   var TYPE_LETTERS = { C: 'C', E: 'E', M: 'M', R: 'R', O: 'O' };
 
+  /* حدود أمان للصور: صورة واحدة بأبعاد غريبة كانت بتوقّع التاب على الموبايل
+     (كانفاس 2200×82560). بنرفض الأبعاد المستحيلة قبل فك التشفير، وبنصغّر
+     أي صورة كبيرة لمساحة آمنة قبل ما تتقرا. */
+  var IMAGE_LIMITS = {
+    maxSide: 8000,          // أقصى ضلع بعد التصغير
+    maxPixels: 16000000,    // أقصى مساحة بعد التصغير (16 ميجابكسل)
+    rejectSide: 20000,      // أقصى ضلع في الملف الأصلي
+    rejectPixels: 80000000, // أقصى مساحة في الملف الأصلي (80 ميجابكسل)
+    rejectRatio: 12         // أقصى نسبة بين الطول والعرض
+  };
+
+  /* أبعاد الصورة من أول بايتات الملف، من غير فك تشفير كامل */
+  function parseImageSize(bytes) {
+    if (!bytes || bytes.length < 24) return null;
+    function u16(o) { return (bytes[o] << 8) | bytes[o + 1]; }
+    function u32(o) {
+      return ((bytes[o] << 24) | (bytes[o + 1] << 16) | (bytes[o + 2] << 8) | bytes[o + 3]) >>> 0;
+    }
+    // PNG
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+      return { format: 'png', width: u32(16), height: u32(20) };
+    }
+    // GIF
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) {
+      return { format: 'gif', width: bytes[6] | (bytes[7] << 8), height: bytes[8] | (bytes[9] << 8) };
+    }
+    // BMP
+    if (bytes[0] === 0x42 && bytes[1] === 0x4d) {
+      return { format: 'bmp', width: u32(18), height: Math.abs(u32(22) | 0) };
+    }
+    // JPEG: بنمشي على المقاطع لحد ما نلاقي SOFn
+    if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+      var i = 2;
+      while (i + 9 < bytes.length) {
+        if (bytes[i] !== 0xff) { i++; continue; }
+        var marker = bytes[i + 1];
+        if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; }
+        var len = u16(i + 2);
+        if (len < 2) break;
+        if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+          return { format: 'jpeg', width: u16(i + 7), height: u16(i + 5) };
+        }
+        i += 2 + len;
+      }
+      return { format: 'jpeg', width: 0, height: 0 };
+    }
+    // WebP
+    if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+      var chunk = String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]);
+      if (chunk === 'VP8X') {
+        return {
+          format: 'webp',
+          width: 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)),
+          height: 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16))
+        };
+      }
+      if (chunk === 'VP8 ') {
+        return { format: 'webp', width: (bytes[26] | (bytes[27] << 8)) & 0x3fff, height: (bytes[28] | (bytes[29] << 8)) & 0x3fff };
+      }
+      if (chunk === 'VP8L') {
+        var b0 = bytes[21], b1 = bytes[22], b2 = bytes[23], b3 = bytes[24];
+        return {
+          format: 'webp',
+          width: 1 + (((b1 & 0x3f) << 8) | b0),
+          height: 1 + (((b3 & 0xf) << 10) | (b2 << 2) | ((b1 & 0xc0) >> 6))
+        };
+      }
+      return { format: 'webp', width: 0, height: 0 };
+    }
+    return null;
+  }
+
+  function imageTooBig(w, h) {
+    return w * h > IMAGE_LIMITS.rejectPixels || Math.max(w, h) > IMAGE_LIMITS.rejectSide;
+  }
+
+  function tooBigMessage(w, h) {
+    return 'أبعاد الصورة ' + w + '×' + h + ' أكبر من اللي ينفع يتقرا على الجهاز. صغّرها أو صوّر الجدول لوحده.';
+  }
+
+  /* بنقرا أبعاد الملف قبل فك التشفير. لو الأبعاد مستحيلة، بنرفض بهدوء
+     بدل ما المتصفح يحاول يفك صورة بمئات الميجابايت ويقع. */
+  function checkImageSize(blob) {
+    if (!blob || typeof blob.slice !== 'function') return Promise.resolve(null);
+    return blob.slice(0, 65536).arrayBuffer().then(function (buf) {
+      var info = parseImageSize(new Uint8Array(buf));
+      if (!info || !info.width || !info.height) return info || null;
+      if (imageTooBig(info.width, info.height)) throw new Error(tooBigMessage(info.width, info.height));
+      var ratio = info.width / info.height;
+      if (ratio > IMAGE_LIMITS.rejectRatio || ratio < 1 / IMAGE_LIMITS.rejectRatio) {
+        throw new Error('الصورة أبعادها غريبة (' + info.width + '×' + info.height + ') — صوّر صفحة الترانزكريبت عادية.');
+      }
+      return info;
+    });
+  }
+
+  /* المقاس اللي هنشتغل عليه: نفس منطق التكبير/التصغير القديم، وبعده سقف أمان */
+  function targetSize(w0, h0) {
+    w0 = Math.max(1, Math.round(w0 || 0));
+    h0 = Math.max(1, Math.round(h0 || 0));
+    var scale = 1;
+    if (w0 < 1600) scale = Math.min(3, 2200 / w0);
+    else if (w0 > 3200) scale = 2600 / w0;
+    var w = Math.max(1, Math.round(w0 * scale)), h = Math.max(1, Math.round(h0 * scale));
+    var side = Math.max(w, h);
+    if (side > IMAGE_LIMITS.maxSide) {
+      var f = IMAGE_LIMITS.maxSide / side;
+      w = Math.max(1, Math.round(w * f)); h = Math.max(1, Math.round(h * f));
+    }
+    var px = w * h;
+    if (px > IMAGE_LIMITS.maxPixels) {
+      var f2 = Math.sqrt(IMAGE_LIMITS.maxPixels / px);
+      w = Math.max(1, Math.round(w * f2)); h = Math.max(1, Math.round(h * f2));
+    }
+    return { w: w, h: h, scale: w / w0 };
+  }
+
   function nfkc(s) {
     s = String(s == null ? '' : s);
     try { s = s.normalize('NFKC'); } catch (e) { /* متصفح قديم */ }
@@ -818,9 +936,13 @@
     });
   }
 
-  function loadBitmap(source) {
+  function loadBitmap(source, plan) {
     if (typeof createImageBitmap === 'function' && typeof Blob !== 'undefined' && source instanceof Blob) {
-      return createImageBitmap(source).catch(function () { return loadImageEl(source); });
+      // فك التشفير بالمقاس النهائي على طول: الصورة الكبيرة مش بتتحجز كاملة في الذاكرة
+      var opts = (plan && plan.w > 0 && plan.h > 0)
+        ? { resizeWidth: plan.w, resizeHeight: plan.h, resizeQuality: 'high' }
+        : undefined;
+      return createImageBitmap(source, opts).catch(function () { return loadImageEl(source); });
     }
     return loadImageEl(source);
   }
@@ -996,14 +1118,20 @@
 
   function preprocess(source, progress) {
     progress = progress || function () {};
-    return loadBitmap(source).then(function (img) {
+    var isBlob = typeof Blob !== 'undefined' && source instanceof Blob;
+    return (isBlob ? checkImageSize(source) : Promise.resolve(null)).then(function (info) {
+    var plan = (info && info.width && info.height) ? targetSize(info.width, info.height) : null;
+    return loadBitmap(source, plan).then(function (img) {
       var w0 = img.width || img.naturalWidth, h0 = img.height || img.naturalHeight;
       if (!w0 || !h0) throw new Error('الصورة مش مقروءة');
+      if (!plan) {
+        // نوع مش معروف قبل فك التشفير (HEIC مثلًا): بنتحقق بعد ما نعرف الأبعاد
+        if (imageTooBig(w0, h0)) throw new Error(tooBigMessage(w0, h0));
+        plan = targetSize(w0, h0);
+      }
 
-      var scale = 1;
-      if (w0 < 1600) scale = Math.min(3, 2200 / w0);
-      else if (w0 > 3200) scale = 2600 / w0;
-      var cw = Math.max(1, Math.round(w0 * scale)), ch = Math.max(1, Math.round(h0 * scale));
+      var scale = plan.scale;
+      var cw = plan.w, ch = plan.h;
 
       var canvas = document.createElement('canvas');
       canvas.width = cw; canvas.height = ch;
@@ -1069,16 +1197,23 @@
       progress(0.08, 'بجهّز الصورة');
       var box = null;
       var dw = deskewed.width, dh = deskewed.height;
-      var dgray = grayFromCanvas(deskewed);
+      // لو مفيش ميل، الكانفاس الرمادي هو نفسه اللي اتقري منه: من غير قراءة تانية
+      var dgray = (deskewed === gcanvas) ? gray : grayFromCanvas(deskewed);
       box = detectTableBox(dgray, dw, dh);
 
       var finalCanvas = deskewed;
       if (box) {
+        // عدّ الحبر في لفة واحدة بدل لفتين على الصورة كلها
         var totalInk = 0, boxInk = 0;
-        for (var q = 0; q < dgray.length; q++) if (dgray[q] < 140) totalInk++;
-        for (var by = box.y; by < box.y + box.h; by++) {
-          for (var bx = box.x; bx < box.x + box.w; bx++) {
-            if (dgray[by * dw + bx] < 140) boxInk++;
+        for (var by = 0; by < dh; by++) {
+          var inBoxRow = by >= box.y && by < box.y + box.h;
+          var rowStart = by * dw;
+          var xStart = inBoxRow ? box.x : 0;
+          var xEnd = inBoxRow ? Math.min(dw, box.x + box.w) : dw;
+          for (var bx = 0; bx < dw; bx++) {
+            if (dgray[rowStart + bx] >= 140) continue;
+            totalInk++;
+            if (bx >= xStart && bx < xEnd) boxInk++;
           }
         }
         if (totalInk && boxInk / totalInk < 0.6) box = null;
@@ -1102,6 +1237,7 @@
       return Promise.all([canvasToBlob(finalCanvas), canvasToBlob(gcanvas)]).then(function (blobs) {
         return { blob: blobs[0], rawBlob: blobs[1], meta: meta };
       });
+    });
     });
   }
 
@@ -1142,6 +1278,11 @@
     if (typeof getWorker !== 'function') return Promise.reject(new Error('محرك القراءة مش متاح'));
 
     var dbgInfo = opts.debug ? {} : null;
+    // كل محاولة = قراءتين (إنجليزي + عربي). على موبايل بطيء الخمس محاولات
+    // ممكن تعدّي دقيقتين، فبنحط سقف وقت وبنرجّع أحسن نتيجة وصلناها.
+    var budgetMs = typeof opts.budgetMs === 'number' && opts.budgetMs > 0 ? opts.budgetMs : 75000;
+    var startedAt = Date.now();
+    var timedOut = false;
     return preprocess(source, progress).then(function (prep) {
       var attempts = [
         { blob: prep.blob, psm: 6 },
@@ -1153,6 +1294,10 @@
       var best = null, i = 0;
       function next() {
         if (i >= attempts.length) return Promise.resolve(best || { rows: [], meta: prep.meta });
+        if (best && Date.now() - startedAt > budgetMs) {
+          timedOut = true;
+          return Promise.resolve(best);
+        }
         var at = attempts[i++];
         return readBoth(getWorker, at.blob, at.psm, progress).then(function (res) {
           var rows = rowsFromPasses(res.eng.words, res.ara.words, { debug: dbgInfo });
@@ -1167,7 +1312,9 @@
       }
       return next();
     }).then(function (b) {
-      return { rows: b.rows, meta: b.meta };
+      var meta = b.meta || {};
+      if (timedOut) meta.timedOut = true;
+      return { rows: b.rows, meta: meta };
     });
   }
 
@@ -1199,7 +1346,12 @@
     estimateSkew: estimateSkew,
     detectTableBox: detectTableBox,
     preprocess: preprocess,
-    photoRows: photoRows
+    photoRows: photoRows,
+    parseImageSize: parseImageSize,
+    targetSize: targetSize,
+    checkImageSize: checkImageSize,
+    imageTooBig: imageTooBig,
+    IMAGE_LIMITS: IMAGE_LIMITS
   };
 
   global.GPAImport = api;
