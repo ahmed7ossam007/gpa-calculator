@@ -97,6 +97,15 @@
     // الباقي: اسم المادة
     row.name = list.filter(function (c) { return !c.used; }).map(function (c) { return c.s; }).join(' ').trim();
 
+    // لو كود المادة اتجمع مع الاسم بسبب تقارب أعمدة الـ PDF، افصله من الاسم
+    if (!row.code && row.name) {
+      var gluedCode = row.name.match(/\b([A-Za-z]{1,4})\s?-?\s?(\d{2,4})\b/);
+      if (gluedCode) {
+        row.code = canonCode(gluedCode[1] + ' ' + gluedCode[2]);
+        row.name = row.name.replace(gluedCode[0], ' ').replace(/\s+/g, ' ').trim();
+      }
+    }
+
     return finishRow(row);
   }
 
