@@ -1,0 +1,2002 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='26' font-weight='bold' fill='white' text-anchor='middle'%3EGPA%3C/text%3E%3C/svg%3E" />
+<meta name="referrer" content="no-referrer" />
+<title>حاسبة المعدل التراكمي — لكل الكليات المصرية</title>
+<meta name="description" content="حاسبة معدل تراكمي عربية: نظام الوحدات والساعات المعتمدة، جدول تقديرات قابل للتعديل، الدرجة المطلوبة في الفاينل، وإعادة المادة، واستيراد المواد من صورة أو PDF. بياناتك على جهازك." />
+<style>
+:root{
+  --bg:#f4f6fb; --card:#ffffff; --ink:#0f172a; --muted:#667085; --line:#e3e8ef;
+  --brand:#1d4ed8; --brand-soft:#e8efff; --accent:#0f766e; --accent-soft:#e6f6f3;
+  --ok:#047857; --ok-soft:#e7f6ef; --warn:#b45309; --warn-soft:#fdf3e3; --bad:#b42318; --bad-soft:#fdeceb;
+  --radius:16px; --shadow:0 1px 2px rgba(15,23,42,.05), 0 12px 32px -18px rgba(15,23,42,.35);
+  --font:"Segoe UI", "Noto Naskh Arabic", Tahoma, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0a1120; --card:#101a2c; --ink:#e8eef9; --muted:#9aa8bd; --line:#22304a;
+    --brand:#7aa2ff; --brand-soft:#172440; --accent:#2dd4bf; --accent-soft:#0f2a2a;
+    --ok:#34d399; --ok-soft:#0e2a22; --warn:#fbbf24; --warn-soft:#2a2110; --bad:#f87171; --bad-soft:#2a1414;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 16px 40px -24px rgba(0,0,0,.8);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--font);
+  line-height:1.65; font-size:16px; -webkit-text-size-adjust:100%;
+}
+a{color:var(--brand)}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px 72px}
+header.top{
+  background:linear-gradient(135deg,#1d4ed8,#0f766e); color:#fff; padding:26px 16px 22px;
+  border-bottom-left-radius:26px; border-bottom-right-radius:26px; margin-bottom:18px;
+}
+header.top .inner{max-width:980px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header.top h1{font-size:24px;margin:0 0 4px;font-weight:800;letter-spacing:-.3px}
+header.top p{margin:0;opacity:.9;font-size:14px}
+.brandmark{
+  width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.16);
+  display:grid;place-items:center;font-weight:800;font-size:18px;flex:none;border:1px solid rgba(255,255,255,.25)
+}
+nav.steps{display:flex;gap:6px;overflow-x:auto;padding:6px 0 14px;scrollbar-width:none}
+nav.steps::-webkit-scrollbar{display:none}
+nav.steps button{
+  flex:none;border:1px solid var(--line);background:var(--card);color:var(--muted);
+  padding:8px 13px;border-radius:999px;font:inherit;font-size:13.5px;cursor:pointer;display:flex;gap:7px;align-items:center;
+}
+nav.steps button .n{width:20px;height:20px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:11.5px;font-weight:700}
+nav.steps button[aria-current="step"]{border-color:var(--brand);color:var(--brand);background:var(--brand-soft);font-weight:700}
+nav.steps button[aria-current="step"] .n{background:var(--brand);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:16px}
+.card h2{margin:0 0 4px;font-size:19px;letter-spacing:-.2px}
+.card .lead{margin:0 0 16px;color:var(--muted);font-size:14.5px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:13px;font-weight:700;color:var(--muted)}
+.field input,.field select,.field textarea{
+  width:100%;padding:11px 12px;border-radius:11px;border:1px solid var(--line);
+  background:var(--bg);color:var(--ink);font:inherit;font-size:15px;
+}
+.field input:focus,.field select:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:transparent}
+.field .hint{font-size:12px;color:var(--muted)}
+.num{direction:ltr;text-align:center;font-variant-numeric:tabular-nums}
+.choices{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:6px 0 0}
+.choice{position:relative;display:block;border:1.5px solid var(--line);border-radius:13px;padding:13px 14px;cursor:pointer;background:var(--bg)}
+.choice input{position:absolute;opacity:0;inset:0}
+.choice .t{font-weight:700;font-size:14.5px;display:block}
+.choice .d{font-size:12.5px;color:var(--muted);display:block;margin-top:3px}
+.choice:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+.choice:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
+.btn{
+  border:1px solid transparent;border-radius:11px;padding:11px 18px;font:inherit;font-size:14.5px;font-weight:700;
+  cursor:pointer;background:var(--brand);color:#fff;display:inline-flex;gap:8px;align-items:center
+}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.small{padding:7px 12px;font-size:13px;border-radius:9px}
+.btn.danger{background:transparent;color:var(--bad);border-color:var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:6px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:700}
+.badge.ok{background:var(--ok-soft);color:var(--ok)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.info{background:var(--brand-soft);color:var(--brand)}
+.note{border-radius:12px;padding:12px 14px;font-size:13.5px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--line)}
+.note.ok{background:var(--ok-soft)}
+.note.info{background:var(--brand-soft)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:520px}
+th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:var(--bg);font-size:12.5px;color:var(--muted);font-weight:700}
+tbody tr:last-child td{border-bottom:0}
+td input{width:100%;min-width:64px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:13.5px;text-align:center;direction:ltr}
+td input.low{border-color:var(--warn);background:var(--warn-soft)}
+.chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.chip.done{background:var(--accent-soft);color:var(--accent)}
+.chip.prog{background:var(--warn-soft);color:var(--warn)}
+.hero{text-align:center;padding:22px 12px 18px;border-radius:16px;background:linear-gradient(160deg,var(--brand-soft),transparent)}
+.hero .lbl{font-size:13px;color:var(--muted);font-weight:700}
+.hero .val{font-size:56px;font-weight:800;letter-spacing:-2px;line-height:1.1;margin:4px 0}
+.hero .sub{font-size:15px;font-weight:700}
+.hero .meta{font-size:13px;color:var(--muted);margin-top:6px}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-top:14px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.stat b{display:block;font-size:18px}
+.stat span{font-size:12.5px;color:var(--muted)}
+.bar{height:9px;border-radius:999px;background:var(--bg);overflow:hidden;border:1px solid var(--line);margin-top:10px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--accent))}
+.need{border:1px solid var(--line);border-radius:13px;padding:14px;margin-top:12px;background:var(--bg)}
+.need .head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.need .head b{font-size:15px}
+.need .head span{font-size:12.5px;color:var(--muted)}
+.needgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:10px}
+.needitem{display:flex;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13.5px}
+.needitem .g{font-weight:800}
+.needitem.safe{opacity:.6}
+.needitem.impossible{opacity:.45;text-decoration:line-through}
+.needitem.top{border-color:var(--accent);background:var(--accent-soft)}
+.empty{text-align:center;color:var(--muted);padding:26px 10px;font-size:14px}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+details.method{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg)}
+details.method summary{cursor:pointer;font-weight:700;font-size:14px}
+details.method p{font-size:13.5px;color:var(--muted);margin:8px 0}
+code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px;direction:ltr;display:inline-block}
+footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted);font-size:12.5px;display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.data-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.err{color:var(--bad);font-size:13px;margin:6px 0 0;font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.importbox{border:1.5px dashed var(--line);border-radius:13px;padding:16px;text-align:center;background:var(--bg)}
+.imp-status{margin:6px 0 10px}
+.imp-status .imp-text{font-weight:700;font-size:14px;margin:0 0 8px}
+@media (max-width:520px){
+  header.top h1{font-size:20px}
+  .hero .val{font-size:44px}
+  .card{padding:16px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="inner">
+    <div>
+      <h1>حاسبة المعدل التراكمي</h1>
+      <p>لكل الكليات المصرية — نظام الوحدات أو الساعات المعتمدة، ودرجة الفاينل اللي محتاجها.</p>
+    </div>
+    <div class="brandmark" aria-hidden="true">GPA</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="steps" id="steps" aria-label="خطوات الحاسبة"></nav>
+  <main id="app"></main>
+</div>
+
+<footer class="foot">
+  <span>بياناتك محفوظة على جهازك بس — مفيش سيرفر ومفيش إرسال لأي مكان.</span>
+  <span>أحمد حسام · <span class="muted">github.com/ahmed7ossam007</span></span>
+</footer>
+
+<script src="import.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     حساب المعدل — دوال نقية، متختبرة في test/calc.test.mjs
+     ===================================================================== */
+  /* pure-calc-start */
+  function toNum(v) {
+    if (v === null || v === undefined) return NaN;
+    var s = String(v).trim();
+    if (s === '') return NaN;
+    s = s.replace(/[\u0660-\u0669]/g, function (d) {
+      return String('0123456789'.charAt('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    }).replace(/,/g, '.');
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+
+  function weightOf(course) {
+    var w = toNum(course.weight);
+    return isFinite(w) && w > 0 ? w : 0;
+  }
+
+  function gradeRow(scale, grade) {
+    for (var i = 0; i < scale.length; i++) {
+      if (scale[i].grade === grade) return scale[i];
+    }
+    return null;
+  }
+
+  function courseValue(course, scale, system) {
+    if (system === 'pct') {
+      var p = toNum(course.percent);
+      return isFinite(p) ? p : NaN;
+    }
+    var row = gradeRow(scale, course.grade);
+    if (!row) return NaN;
+    var pts = toNum(row.points);
+    return isFinite(pts) ? pts : NaN;
+  }
+
+  function computeAverage(courses, scale, system) {
+    var sum = 0, wsum = 0, counted = 0;
+    for (var i = 0; i < courses.length; i++) {
+      var c = courses[i];
+      if (c.status !== 'done') continue;
+      var w = weightOf(c);
+      if (!w) continue;
+      var v = courseValue(c, scale, system);
+      if (!isFinite(v)) continue;
+      sum += v * w;
+      wsum += w;
+      counted++;
+    }
+    return { value: wsum ? sum / wsum : null, weight: wsum, counted: counted };
+  }
+
+  function averageWithOverride(courses, scale, system, courseId, overrideValue) {
+    var sum = 0, wsum = 0;
+    for (var i = 0; i < courses.length; i++) {
+      var c = courses[i];
+      if (c.status !== 'done') continue;
+      var w = weightOf(c);
+      if (!w) continue;
+      var v = c.id === courseId ? overrideValue : courseValue(c, scale, system);
+      if (!isFinite(v)) continue;
+      sum += v * w;
+      wsum += w;
+    }
+    return wsum ? sum / wsum : null;
+  }
+
+  function gradeForPercent(scale, pct) {
+    if (!isFinite(pct)) return null;
+    var best = null, bestMin = -Infinity;
+    for (var i = 0; i < scale.length; i++) {
+      var min = toNum(scale[i].min);
+      if (!isFinite(min)) continue;
+      if (min <= pct && min > bestMin) { best = scale[i]; bestMin = min; }
+    }
+    return best;
+  }
+
+  function courseTotal(course) {
+    var a = toNum(course.cwMax), b = toNum(course.finalMax);
+    return (isFinite(a) ? a : 0) + (isFinite(b) ? b : 0);
+  }
+
+  function courseEarned(course) {
+    var a = toNum(course.cwScore);
+    return isFinite(a) ? a : 0;
+  }
+
+  function maxPossiblePercent(course) {
+    var total = courseTotal(course), finMax = toNum(course.finalMax);
+    if (!isFinite(finMax) || finMax <= 0 || total <= 0) return NaN;
+    return ((courseEarned(course) + finMax) / total) * 100;
+  }
+
+  /* المواد اللي المستخدم فاكرها داخلة في الحساب ومش داخلة فعلًا */
+  function excludedCourses(courses, scale, system) {
+    var out = [];
+    for (var i = 0; i < courses.length; i++) {
+      var c = courses[i];
+      if (c.status !== 'done') continue;
+      if (!(weightOf(c) > 0)) { out.push({ course: c, reason: 'weight' }); continue; }
+      if (!isFinite(courseValue(c, scale, system))) {
+        out.push({ course: c, reason: system === 'pct' ? 'percent' : 'grade' });
+      }
+    }
+    return out;
+  }
+
+  function neededFinalMark(course, targetPercent) {
+    var finMax = toNum(course.finalMax), total = courseTotal(course);
+    if (!isFinite(finMax) || finMax <= 0 || !isFinite(targetPercent) || total <= 0) return null;
+    var mark = (targetPercent / 100) * total - courseEarned(course);
+    return { mark: mark, percent: (mark / finMax) * 100, max: finMax };
+  }
+  /* pure-calc-end */
+
+  /* =====================================================================
+     البيانات المرجعية
+     ===================================================================== */
+
+  var STORAGE_KEY = 'gpa-eg.v1';
+
+  // أسماء الجامعات والمعاهد من قائمة جامعات مصر (ويكيبيديا العربية).
+  var UNIVERSITIES = [
+    { group: 'معاهد عليا', items: ['المعهد التكنولوجي العالي بالعاشر من رمضان'] },
+    { group: 'جامعات حكومية', items: [
+      'جامعة القاهرة', 'جامعة الإسكندرية', 'جامعة عين شمس', 'جامعة أسيوط', 'جامعة طنطا',
+      'جامعة المنصورة', 'جامعة الزقازيق', 'جامعة المنوفية', 'جامعة المنيا', 'جامعة قناة السويس',
+      'جامعة جنوب الوادي', 'جامعة الفيوم', 'جامعة بنها', 'جامعة بني سويف', 'جامعة سوهاج',
+      'جامعة كفر الشيخ', 'جامعة بورسعيد', 'جامعة دمنهور', 'جامعة السويس', 'جامعة دمياط',
+      'جامعة أسوان', 'جامعة مدينة السادات', 'جامعة العريش', 'جامعة مطروح', 'جامعة الوادي الجديد',
+      'جامعة الأقصر', 'جامعة الغردقة'
+    ]},
+    { group: 'جامعات تكنولوجية', items: [
+      'جامعة الدلتا التكنولوجية', 'جامعة القاهرة الجديدة التكنولوجية', 'جامعة بني سويف التكنولوجية',
+      'جامعة برج العرب التكنولوجية', 'جامعة سمنود التكنولوجية', 'جامعة 6 أكتوبر التكنولوجية',
+      'جامعة أسيوط الجديدة التكنولوجية', 'جامعة طيبة التكنولوجية', 'جامعة شرق بورسعيد التكنولوجية',
+      'جامعة العاصمة التكنولوجية الدولية', 'جامعة السويدي للتكنولوجيا'
+    ]},
+    { group: 'جامعات أهلية', items: [
+      'جامعة النيل', 'جامعة الجلالة', 'جامعة العلمين الدولية', 'جامعة الملك سلمان الدولية',
+      'جامعة المنصورة الجديدة', 'جامعة مصر للمعلوماتية', 'جامعة القاهرة الفرع الدولي',
+      'الجامعة الفرنسية في مصر', 'الجامعة المصرية اليابانية للعلوم والتكنولوجيا',
+      'الجامعة المصرية للتعلم الإلكتروني', 'الجامعة العمالية', 'الجامعة الدولية للعلوم والفنون والتكنولوجيا',
+      'جامعة القاهرة الأهلية', 'جامعة عين شمس الأهلية', 'جامعة الإسكندرية الأهلية',
+      'جامعة المنصورة الأهلية', 'جامعة الزقازيق الأهلية', 'جامعة المنوفية الأهلية',
+      'جامعة المنيا الأهلية', 'جامعة بني سويف الأهلية', 'جامعة أسيوط الأهلية', 'جامعة طنطا الأهلية',
+      'جامعة كفر الشيخ الأهلية', 'جامعة الفيوم الأهلية', 'جامعة جنوب الوادي الأهلية',
+      'جامعة دمياط الأهلية', 'جامعة السويس الأهلية', 'جامعة دمنهور الأهلية', 'جامعة سوهاج الأهلية',
+      'جامعة الأقصر الأهلية', 'جامعة الوادي الجديد الأهلية', 'جامعة بنها الأهلية',
+      'جامعة الإسماعيلية الجديدة الأهلية', 'جامعة شرق بورسعيد الأهلية', 'جامعة مدينة السادات الأهلية'
+    ]},
+    { group: 'جامعات خاصة وأكاديميات', items: [
+      'الجامعة الأمريكية بالقاهرة', 'الجامعة الألمانية بالقاهرة', 'الجامعة البريطانية في مصر',
+      'الجامعة المصرية الروسية', 'الجامعة المصرية الصينية', 'جامعة مصر الدولية',
+      'الجامعة الحديثة للتكنولوجيا والمعلومات', 'جامعة المستقبل بمصر', 'جامعة بدر بالقاهرة',
+      'جامعة هليوبوليس', 'جامعة مايو', 'جامعة الحياة', 'جامعة المدينة بالقاهرة',
+      'جامعة مصر للعلوم والتكنولوجيا', 'جامعة 6 أكتوبر', 'جامعة أكتوبر للعلوم الحديثة والآداب',
+      'جامعة الأهرام الكندية', 'جامعة نيو جيزة', 'جامعة إسلسكا', 'جامعة فاروس بالإسكندرية',
+      'جامعة سنجور', 'الأكاديمية العربية للعلوم والتكنولوجيا والنقل البحري', 'جامعة النهضة',
+      'جامعة سيناء', 'جامعة الدلتا للعلوم والتكنولوجيا', 'جامعة دراية', 'جامعة برلين التقنية',
+      'جامعة حورس', 'جامعة ميريت', 'جامعة السلام', 'جامعة سفنكس', 'جامعة اللوتس',
+      'جامعة الصالحية الجديدة', 'جامعة بدر بأسيوط', 'جامعة وادي النيل', 'جامعة الريادة للعلوم والتكنولوجيا',
+      'جامعة الابتكار', 'الجامعة المصرية بالعلمين', 'جامعة باديا', 'جامعة العبور للعلوم والتكنولوجيا',
+      'جامعة رشيد', 'جامعة الأزهر', 'أكاديمية السادات للعلوم الإدارية', 'الأكاديمية المصرية لعلوم الطيران'
+    ]}
+  ];
+
+  var FACULTIES = [
+    'كلية الطب', 'كلية طب الأسنان', 'كلية الصيدلة', 'كلية الهندسة', 'كلية الحاسبات والمعلومات',
+    'كلية العلوم', 'كلية التجارة', 'كلية الحقوق', 'كلية الآداب', 'كلية التربية', 'كلية الزراعة',
+    'كلية التمريض', 'كلية الإعلام', 'كلية الاقتصاد والعلوم السياسية', 'كلية دار العلوم',
+    'كلية الألسن', 'كلية الآثار', 'كلية الفنون الجميلة', 'كلية الفنون التطبيقية', 'كلية التربية الرياضية',
+    'كلية التربية النوعية', 'كلية التربية للطفولة المبكرة', 'كلية العلاج الطبيعي', 'كلية الطب البيطري',
+    'كلية العلوم الصحية', 'كلية التخطيط الإقليمي والعمراني', 'كلية الهندسة الزراعية', 'كلية التربية الفنية',
+    'كلية السياحة والفنادق', 'كلية الإدارة والأعمال', 'كلية تكنولوجيا التعليم', 'كلية الشريعة والقانون',
+    'كلية اللغات والترجمة', 'كلية الدراسات الإسلامية', 'كلية التكنولوجيا والعلوم', 'كلية النقل البحري',
+    'كلية التربية الخاصة', 'كلية علوم الرياضة', 'كلية الطب التكنولوجي'
+  ];
+
+  /* جداول التقديرات. الجدول الوحيد الموثّق هنا هو جدول المعهد التكنولوجي العالي
+     (أكّده أحمد بنفسه). الباقي جداول بداية شائعة وغير رسمية، وقابلة للتعديل. */
+  var PRESETS = {
+    hti: {
+      title: 'المعهد التكنولوجي العالي بالعاشر من رمضان',
+      verified: true,
+      rows: [
+        ['A+', 4, 96, 100], ['A', 3.7, 92, 96], ['A-', 3.4, 88, 92], ['B+', 3.2, 84, 88],
+        ['B', 3, 80, 84], ['B-', 2.8, 76, 80], ['C+', 2.6, 72, 76], ['C', 2.4, 68, 72],
+        ['C-', 2.2, 64, 68], ['D+', 2, 60, 64], ['D', 1.5, 55, 60], ['D-', 1, 50, 55],
+        ['F', 0, 0, 50]
+      ]
+    },
+    std4: {
+      title: 'مقياس 4.00 الشائع في الجامعات الخاصة والأمريكية',
+      verified: false,
+      rows: [
+        ['A+', 4, 97, 100], ['A', 4, 93, 97], ['A-', 3.7, 90, 93], ['B+', 3.3, 87, 90],
+        ['B', 3, 83, 87], ['B-', 2.7, 80, 83], ['C+', 2.3, 77, 80], ['C', 2, 73, 77],
+        ['C-', 1.7, 70, 73], ['D+', 1.3, 67, 70], ['D', 1, 63, 67], ['D-', 0.7, 60, 63],
+        ['F', 0, 0, 60]
+      ]
+    },
+    pct: {
+      title: 'النسبة المئوية والتقدير — الشائع في الجامعات الحكومية',
+      verified: false,
+      rows: [
+        ['امتياز', null, 85, 100], ['جيد جداً', null, 75, 85], ['جيد', null, 65, 75],
+        ['مقبول', null, 50, 65], ['راسب', null, 0, 50]
+      ]
+    }
+  };
+
+  function presetKeyFor(uni, system) {
+    if (system === 'pct') return 'pct';
+    if (uni && uni.indexOf('العاشر من رمضان') !== -1) return 'hti';
+    return 'std4';
+  }
+
+  function presetRows(key) {
+    return PRESETS[key].rows.map(function (r) {
+      return { grade: r[0], points: r[1], min: r[2], max: r[3] };
+    });
+  }
+
+  /* =====================================================================
+     الحالة والتخزين
+     ===================================================================== */
+
+  function blankState() {
+    return {
+      step: 1,
+      uni: '',
+      fac: '',
+      custom: '',
+      system: 'credit',
+      preset: 'std4',
+      scale: presetRows('std4'),
+      scaleEdited: false,
+      courses: [],
+      totalWeight: '',
+      retake: { id: '', value: '' }
+    };
+  }
+
+  var S = blankState();
+
+  function clampText(v, max) {
+    return typeof v === 'string' ? v.slice(0, max) : '';
+  }
+
+  function normalizeCourse(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    return {
+      id: clampText(raw.id, 40) || 'c' + Math.random().toString(36).slice(2, 9),
+      code: clampText(raw.code, 20).trim(),
+      name: clampText(raw.name, 80).trim(),
+      weight: clampText(String(raw.weight == null ? '' : raw.weight), 8),
+      status: raw.status === 'progress' ? 'progress' : 'done',
+      grade: clampText(raw.grade, 20).trim(),
+      percent: clampText(String(raw.percent == null ? '' : raw.percent), 8),
+      cwScore: clampText(String(raw.cwScore == null ? '' : raw.cwScore), 8),
+      cwMax: clampText(String(raw.cwMax == null ? '' : raw.cwMax), 8),
+      finalMax: clampText(String(raw.finalMax == null ? '' : raw.finalMax), 8)
+    };
+  }
+
+  function normalizeScale(raw) {
+    if (!Array.isArray(raw)) return null;
+    var out = [];
+    for (var i = 0; i < Math.min(raw.length, 40); i++) {
+      var r = raw[i];
+      if (!r || typeof r !== 'object') continue;
+      out.push({
+        grade: clampText(r.grade, 24),
+        points: r.points === null || r.points === '' ? null : clampText(String(r.points), 8),
+        min: clampText(String(r.min == null ? '' : r.min), 8),
+        max: clampText(String(r.max == null ? '' : r.max), 8)
+      });
+    }
+    return out.length ? out : null;
+  }
+
+  function load() {
+    var raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
+    if (!raw) return;
+    var data;
+    try { data = JSON.parse(raw); } catch (e) { return; }
+    if (!data || typeof data !== 'object') return;
+
+    var next = blankState();
+    next.step = Math.min(5, Math.max(1, parseInt(data.step, 10) || 1));
+    next.uni = clampText(data.uni, 80);
+    next.fac = clampText(data.fac, 80);
+    next.custom = clampText(data.custom, 80);
+    next.system = ['units', 'credit', 'pct'].indexOf(data.system) !== -1 ? data.system : 'credit';
+    next.preset = PRESETS[data.preset] ? data.preset : presetKeyFor(next.uni, next.system);
+    var scale = normalizeScale(data.scale);
+    next.scale = scale || presetRows(next.preset);
+    next.scaleEdited = !!data.scaleEdited;
+    if (Array.isArray(data.courses)) {
+      for (var i = 0; i < Math.min(data.courses.length, 200); i++) {
+        var c = normalizeCourse(data.courses[i]);
+        if (c) next.courses.push(c);
+      }
+    }
+    next.totalWeight = clampText(String(data.totalWeight == null ? '' : data.totalWeight), 8);
+    if (data.retake && typeof data.retake === 'object') {
+      next.retake = { id: clampText(data.retake.id, 40), value: clampText(String(data.retake.value == null ? '' : data.retake.value), 8) };
+    }
+    S = next;
+  }
+
+  var storageFailed = false;
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+      storageFailed = false;
+    } catch (e) {
+      // التخزين ممتلئ أو المتصفح قافله: لازم المستخدم يعرف إن بياناته مش بتتحفظ
+      storageFailed = true;
+    }
+  }
+
+  function commit() { save(); render(); }
+
+  /* =====================================================================
+     أدوات بناء الواجهة
+     ===================================================================== */
+
+  var app = document.getElementById('app');
+  var stepsNav = document.getElementById('steps');
+
+  function h(tag, attrs, kids) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (key) {
+        var val = attrs[key];
+        if (val === null || val === undefined || val === false) return;
+        if (key === 'class') node.className = val;
+        else if (key === 'text') node.textContent = val;
+        else if (key.slice(0, 2) === 'on') node.addEventListener(key.slice(2), val);
+        else if (key === 'value') node.value = val;
+        else if (key === 'checked' || key === 'selected' || key === 'disabled') node[key] = !!val;
+        else node.setAttribute(key, val);
+      });
+    }
+    if (kids) {
+      [].concat(kids).forEach(function (kid) {
+        if (kid === null || kid === undefined || kid === false) return;
+        node.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid);
+      });
+    }
+    return node;
+  }
+
+  function field(labelText, control, hint) {
+    return h('div', { class: 'field' }, [
+      h('label', { text: labelText, for: control.id || null }),
+      control,
+      hint ? h('span', { class: 'hint', text: hint }) : null
+    ]);
+  }
+
+  function numInput(id, value, opts) {
+    opts = opts || {};
+    return h('input', {
+      id: id, class: 'num', type: 'number', inputmode: 'decimal',
+      step: opts.step || 'any', min: opts.min, max: opts.max,
+      placeholder: opts.placeholder || '', value: value == null ? '' : String(value)
+    });
+  }
+
+  var STEP_LABELS = ['كليتك', 'جدول التقديرات', 'المواد', 'النتيجة', 'لو أعدت'];
+
+  function renderNav() {
+    stepsNav.textContent = '';
+    STEP_LABELS.forEach(function (label, idx) {
+      var n = idx + 1;
+      stepsNav.appendChild(h('button', {
+        type: 'button',
+        'aria-current': S.step === n ? 'step' : null,
+        onclick: function () { editingId = ''; S.step = n; commit(); }
+      }, [h('span', { class: 'n', text: String(n) }), label]));
+    });
+  }
+
+  function collegeLabel() {
+    if (S.custom.trim()) return S.custom.trim();
+    if (S.uni && S.fac) return S.uni + ' — ' + S.fac;
+    return S.uni || S.fac || '';
+  }
+
+  function systemLabel() {
+    return S.system === 'units' ? 'نظام الوحدات'
+      : S.system === 'pct' ? 'النسبة المئوية والتقدير'
+      : 'الساعات المعتمدة';
+  }
+
+  function weightLabel() {
+    return S.system === 'units' ? 'الوحدات' : 'الساعات المعتمدة';
+  }
+
+  function fmt(n, digits) {
+    if (!isFinite(n)) return '—';
+    return n.toFixed(digits === undefined ? 2 : digits);
+  }
+
+  /* =====================================================================
+     الشاشة 1: الكلية والنظام
+     ===================================================================== */
+
+  function renderStep1() {
+    var card = h('section', { class: 'card' }, []);
+    card.appendChild(h('h2', { text: 'الأول: كليتك' }));
+    card.appendChild(h('p', {
+      class: 'lead',
+      text: 'اختار جامعتك وكليتك من القوايم، أو اكتب اسم كليتك لو مش موجودة. الاختيار ده بيفضل محفوظ معاك.'
+    }));
+
+    var uniSelect = h('select', {
+      id: 'sel-uni',
+      onchange: function (e) {
+        S.uni = e.target.value;
+        if (!S.scaleEdited) {
+          S.preset = presetKeyFor(S.uni, S.system);
+          S.scale = presetRows(S.preset);
+        }
+        commit();
+      }
+    }, [h('option', { value: '', text: 'اختار الجامعة أو المعهد' })]);
+    UNIVERSITIES.forEach(function (group) {
+      var og = h('optgroup', { label: group.group });
+      group.items.forEach(function (name) {
+        var opt = h('option', { value: name, text: name });
+        if (name === S.uni) opt.selected = true;
+        og.appendChild(opt);
+      });
+      uniSelect.appendChild(og);
+    });
+
+    var facSelect = h('select', {
+      id: 'sel-fac',
+      onchange: function (e) { S.fac = e.target.value; commit(); }
+    }, [h('option', { value: '', text: 'اختار الكلية' })]);
+    FACULTIES.forEach(function (name) {
+      var opt = h('option', { value: name, text: name });
+      if (name === S.fac) opt.selected = true;
+      facSelect.appendChild(opt);
+    });
+
+    var custom = h('input', {
+      id: 'inp-custom', type: 'text', placeholder: 'مثال: كلية الهندسة والتكنولوجيا',
+      value: S.custom,
+      oninput: function (e) { S.custom = e.target.value; save(); }
+    });
+
+    card.appendChild(h('div', { class: 'grid' }, [
+      field('الجامعة / المعهد', uniSelect),
+      field('الكلية', facSelect),
+      field('أو اكتب اسم كليتك', custom, 'لو كتبت اسم هنا، هو اللي هيظهر في النتيجة.')
+    ]));
+
+    card.appendChild(h('h2', { class: 'lead', style: 'margin-top:22px;color:var(--ink);font-weight:800;font-size:16px', text: 'كليتك ماشية على أنهي نظام؟' }));
+
+    var systems = [
+      { key: 'units', title: 'نظام الوحدات', desc: 'كل مادة ليها عدد وحدات، والمعدل بيتوزن بالوحدات.' },
+      { key: 'credit', title: 'الساعات المعتمدة', desc: 'كل مادة ليها ساعات معتمدة، والمعدل بيتوزن بالساعات.' },
+      { key: 'pct', title: 'النسبة المئوية والتقدير', desc: 'كليتك بتحسب متوسط النسبة والتقدير النهائي من غير GPA.' }
+    ];
+
+    var choices = h('div', { class: 'choices' }, systems.map(function (sys) {
+      var input = h('input', {
+        type: 'radio', name: 'system', value: sys.key, checked: S.system === sys.key,
+        onchange: function () {
+          S.system = sys.key;
+          if (!S.scaleEdited) {
+            S.preset = presetKeyFor(S.uni, S.system);
+            S.scale = presetRows(S.preset);
+          }
+          commit();
+        }
+      });
+      return h('label', { class: 'choice' }, [input, h('span', { class: 't', text: sys.title }), h('span', { class: 'd', text: sys.desc })]);
+    }));
+    card.appendChild(choices);
+
+    card.appendChild(h('div', { class: 'note info', style: 'margin-top:16px' },
+      'جدول التقديرات الوحيد الموثّق هنا هو جدول المعهد التكنولوجي العالي بالعاشر من رمضان، لأنه اللي أكّدته بنفسك. أي كلية تانية بتاخد جدول بداية شائع، وبتعدّله من الخطوة اللي بعدها — مفيش جدول منسوب لكلية على إنه رسمي.'));
+
+    card.appendChild(h('div', { class: 'actions' }, [
+      h('span', { class: 'small muted', text: 'النظام الحالي: ' + systemLabel() }),
+      h('button', { class: 'btn', type: 'button', text: 'التالي: جدول التقديرات', onclick: function () { S.step = 2; commit(); } })
+    ]));
+
+    return card;
+  }
+
+  /* =====================================================================
+     الشاشة 2: جدول التقديرات
+     ===================================================================== */
+
+  function renderStep2() {
+    var preset = PRESETS[S.preset] || PRESETS.std4;
+    var card = h('section', { class: 'card' }, []);
+    card.appendChild(h('h2', { text: 'التقديرات والنقاط' }));
+    card.appendChild(h('p', {
+      class: 'lead',
+      text: S.system === 'pct'
+        ? 'دي الحدود اللي بيتحدد بيها التقدير النهائي من متوسط النسبة. عدّلها زي ما كليتك بتعمل.'
+        : 'دي النقاط اللي كل تقدير بياخدها، والمدى بالنسبة المئوية. عدّل أي خانة عشان تطابق كليتك.'
+    }));
+
+    var badge = h('div', { style: 'margin-bottom:12px' }, [
+      preset.verified
+        ? h('span', { class: 'badge ok', text: '✔ جدول موثّق: ' + preset.title })
+        : h('span', { class: 'badge warn', text: '⚠ جدول بداية غير رسمي: ' + preset.title })
+    ]);
+    card.appendChild(badge);
+
+    var showPoints = S.system !== 'pct';
+    var thead = h('tr', {}, [
+      h('th', { text: 'التقدير' }),
+      showPoints ? h('th', { text: 'النقاط' }) : null,
+      h('th', { text: 'من %' }),
+      h('th', { text: 'لأقل من %' }),
+      h('th', { text: '' })
+    ]);
+
+    var tbody = h('tbody', {});
+    S.scale.forEach(function (row, idx) {
+      var gradeInput = h('input', {
+        type: 'text', value: row.grade, maxlength: '24',
+        oninput: function (e) { row.grade = e.target.value.trim(); S.scaleEdited = true; },
+        onchange: function () { save(); }
+      });
+      var pointsInput = h('input', {
+        type: 'number', inputmode: 'decimal', step: '0.1', min: '0', class: 'num',
+        value: row.points === null ? '' : String(row.points),
+        oninput: function (e) { row.points = e.target.value === '' ? null : e.target.value; S.scaleEdited = true; },
+        onchange: function () { save(); }
+      });
+      var minInput = h('input', {
+        type: 'number', inputmode: 'decimal', step: 'any', min: '0', max: '100', class: 'num',
+        value: String(row.min),
+        oninput: function (e) { row.min = e.target.value; S.scaleEdited = true; },
+        onchange: function () { save(); }
+      });
+      var maxInput = h('input', {
+        type: 'number', inputmode: 'decimal', step: 'any', min: '0', max: '100', class: 'num',
+        value: String(row.max),
+        oninput: function (e) { row.max = e.target.value; S.scaleEdited = true; },
+        onchange: function () { save(); }
+      });
+      var del = h('button', {
+        class: 'btn small ghost', type: 'button', text: 'حذف',
+        onclick: function () {
+          if (S.scale.length <= 1) return;
+          S.scale.splice(idx, 1);
+          S.scaleEdited = true;
+          commit();
+        }
+      });
+      tbody.appendChild(h('tr', {}, [
+        h('td', {}, gradeInput),
+        showPoints ? h('td', {}, pointsInput) : null,
+        h('td', {}, minInput),
+        h('td', {}, maxInput),
+        h('td', {}, del)
+      ]));
+    });
+
+    card.appendChild(h('div', { class: 'tablewrap' }, [
+      h('table', {}, [h('thead', {}, thead), tbody])
+    ]));
+
+    card.appendChild(h('p', { class: 'small muted', style: 'margin:10px 0 0', text: 'الحد الأعلى مفتوح: التقدير بيشمل من «من %» لحد أقل من «لأقل من %».' }));
+
+    card.appendChild(h('div', { class: 'actions', style: 'margin-top:16px' }, [
+      h('div', { class: 'data-bar' }, [
+        h('button', {
+          class: 'btn small ghost', type: 'button', text: '+ أضف تقدير',
+          onclick: function () {
+            S.scale.push({ grade: '', points: showPoints ? '0' : null, min: '', max: '' });
+            S.scaleEdited = true;
+            commit();
+          }
+        }),
+        h('button', {
+          class: 'btn small ghost', type: 'button', text: 'رجّع الجدول الافتراضي',
+          onclick: function () {
+            S.scale = presetRows(S.preset);
+            S.scaleEdited = false;
+            commit();
+          }
+        })
+      ]),
+      h('div', { class: 'data-bar' }, [
+        h('button', { class: 'btn small ghost', type: 'button', text: 'رجوع', onclick: function () { S.step = 1; commit(); } }),
+        h('button', { class: 'btn', type: 'button', text: 'التالي: المواد', onclick: function () { S.step = 3; commit(); } })
+      ])
+    ]));
+
+    return card;
+  }
+
+  /* =====================================================================
+     استيراد المواد من صورة أو PDF — القراءة على الجهاز بس
+     ===================================================================== */
+
+  var IMP = {
+    phase: 'idle',      // idle | busy | review | done | error
+    status: '',
+    progress: 0,
+    error: '',
+    rows: [],
+    fileName: '',
+    added: 0,
+    skipped: 0
+  };
+  var impStatusEl = null;
+  var ocrWorker = null;
+  var ocrLoading = null;
+  var pdfjsLib = null;
+
+  var OCR_STATUS = {
+    'loading tesseract core': 'بحمّل محرك القراءة',
+    'initializing tesseract': 'بجهّز المحرك',
+    'loading language traineddata': 'بحمّل ملفات اللغة (إنجليزي وعربي)',
+    'initializing api': 'بجهّز اللغة',
+    'recognizing text': 'بقري الصورة'
+  };
+
+  var FLAG_LABELS = {
+    nocode: 'من غير كود',
+    nograde: 'من غير تقدير',
+    noweight: 'من غير وزن',
+    noname: 'من غير اسم',
+    weightcheck: 'الوزن محتاج مراجعة',
+    pass: 'ناجح (P)',
+    lowgrade: 'التقدير مش واضح — راجعه',
+    lowcode: 'الكود مش واضح',
+    lowweight: 'الوزن مش واضح',
+    lowname: 'الاسم مش واضح'
+  };
+
+  /* الخانات اللي القراءة مش واثقة فيها بتتعلّم بلون، والصف بيتشيّكش لوحده */
+  function lowConfClass(row, field) {
+    var c = row && row.conf && row.conf[field];
+    return (typeof c === 'number' && c < 55) ? 'low' : '';
+  }
+
+  function confidenceText(row) {
+    if (!row || !row.conf) return '';
+    var parts = [];
+    [['grade', 'التقدير'], ['weight', 'الوزن'], ['code', 'الكود'], ['name', 'الاسم']].forEach(function (p) {
+      var c = row.conf[p[0]];
+      if (typeof c === 'number' && c > 0) parts.push(p[1] + ' ' + c + '٪');
+    });
+    return parts.length ? 'ثقة: ' + parts.join(' · ') : '';
+  }
+
+  function assetUrl(name) { return new URL(name, document.baseURI).href; }
+
+  function setImpStatus(text, progress) {
+    IMP.status = text;
+    if (typeof progress === 'number' && isFinite(progress)) IMP.progress = progress;
+    if (impStatusEl && impStatusEl.isConnected) {
+      var t = impStatusEl.querySelector('.imp-text');
+      var bar = impStatusEl.querySelector('.bar i');
+      if (t) t.textContent = text;
+      if (bar) bar.style.width = Math.round(Math.max(0, Math.min(1, IMP.progress)) * 100) + '%';
+    }
+  }
+
+  /* ---------- محرك القراءة (tesseract) ---------- */
+
+  /* المكتبة 66 كيلو، وكانت بتتحمّل مع كل فتحة للصفحة حتى لو محدش هيستورد حاجة.
+     بقت تتحمّل أول ما حد يختار ملف، فالصفحة الأساسية بتفتح أخف. */
+  var tessLoading = null;
+  function loadTesseract() {
+    if (typeof Tesseract !== 'undefined') return Promise.resolve();
+    if (tessLoading) return tessLoading;
+    tessLoading = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = assetUrl('tesseract.min.js');
+      s.onload = function () { resolve(); };
+      s.onerror = function () {
+        tessLoading = null;
+        reject(new Error('مكتبة القراءة مش محمّلة'));
+      };
+      document.head.appendChild(s);
+    });
+    return tessLoading;
+  }
+
+  function getOcrWorker() {
+    if (ocrWorker) return Promise.resolve(ocrWorker);
+    if (ocrLoading) return ocrLoading;
+    if (typeof Tesseract === 'undefined') {
+      return Promise.reject(new Error('مكتبة القراءة مش محمّلة'));
+    }
+    ocrLoading = Tesseract.createWorker('eng', Tesseract.OEM.LSTM_ONLY, {
+      workerPath: assetUrl('tesseract.worker.min.js'),
+      corePath: assetUrl('tesseract-core.wasm.js'),
+      langPath: assetUrl('.'),
+      gzip: true,
+      logger: function (m) {
+        if (!m) return;
+        var label = OCR_STATUS[m.status] || 'بجهّز القراءة';
+        setImpStatus(label + '…', m.progress || 0);
+      }
+    }).then(function (w) {
+      ocrWorker = w;
+      return w;
+    }).catch(function (e) {
+      ocrLoading = null;
+      throw e;
+    });
+    return ocrLoading;
+  }
+
+  /* ---------- قراءة صورة: التحضير والقراءة في import.js ---------- */
+
+  function ocrRows(image) {
+    if (!GPAImport || typeof GPAImport.photoRows !== 'function') {
+      return Promise.reject(new Error('مسار الصور مش محمّل'));
+    }
+    return GPAImport.photoRows(image, {
+      getWorker: getOcrWorker,
+      onProgress: function (frac, label) {
+        if (typeof frac === 'number' && isFinite(frac)) {
+          setImpStatus((label || 'بقري الصورة') + '…', 0.08 + frac * 0.85);
+        } else if (label) {
+          setImpStatus(label + '…', IMP.progress);
+        }
+      }
+    }).then(function (res) {
+      return fixOcrNames((res && res.rows) || []);
+    });
+  }
+
+  /* ---------- قراءة PDF ---------- */
+
+  function loadPdfjs() {
+    if (pdfjsLib) return Promise.resolve(pdfjsLib);
+    return import(assetUrl('pdf.min.mjs')).then(function (mod) {
+      mod.GlobalWorkerOptions.workerSrc = assetUrl('pdf.worker.min.mjs');
+      pdfjsLib = mod;
+      return mod;
+    });
+  }
+
+  function renderPageToBlob(page) {
+    // صفحة PDF بأبعاد كبيرة (مقاس شاذ أو مخطط) كانت بتعمل كانفاس بالجيجابايت.
+    // بنسقّط المقاس لمقاس آمن قبل الرسم.
+    var base = page.getViewport({ scale: 1 });
+    var maxPixels = 6000000, maxSide = 4000;
+    var byArea = Math.sqrt(maxPixels / Math.max(1, base.width * base.height));
+    var bySide = maxSide / Math.max(1, Math.max(base.width, base.height));
+    var scale = Math.min(2, byArea, bySide);
+    if (!isFinite(scale) || scale <= 0) scale = 1;
+    var viewport = page.getViewport({ scale: scale });
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return page.render({ canvasContext: ctx, viewport: viewport }).promise.then(function () {
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (b) {
+          if (b) resolve(b); else reject(new Error('مش قادر أحوّل الصفحة لصورة'));
+        }, 'image/png');
+      });
+    });
+  }
+
+  /* pdf-bidi-start */
+
+  // الدوال المشتركة جوه import.js
+  function nfkc(s) { return GPAImport.nfkc(s); }
+  /* ==================================================================
+     اتجاه النص العربي في طبقة نص الـ PDF
+
+     ملفات الـ PDF بتختلف في ترتيب الحروف العربية جوه طبقة النص: فيه
+     مولّدات بتكتب الحروف بترتيب الرسم (من الشمال لليمين زي ما بتظهر)،
+     وفيه مولّدات بتكتبها بترتيب القراءة. pdf.js بيقلب اللي ترتيبه رسمي
+     وبيسيب اللي ترتيبه منطقي، فالاسم ممكن يوصل لنا معكوس زي
+     "بساحلا ثايب" بدل "بناء الحاسب".
+
+     هنا بنقرا إشارات في الكلام نفسه: العربي بيبدأ كتير بـ "ال"، ومعكوس
+     "ال" بيبقى في آخر الكلمة "لا"، والكلمة العربية مستحيل تبدأ بـ
+     ة/ى/ئ/ؤ/ء. لو الإشارات دي مالت ناحية الرسم، بنرجّع الحروف لترتيب
+     القراءة: نقلب ترتيب المقاطع مع الحفاظ على ترتيب الأكواد والأرقام
+     اللاتينية زي ما هي، ونعكس الأقواس.
+     ================================================================== */
+
+  var AR_LETTER_RE = /[\u0621-\u064A\u0671-\u06D3\u06FA-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  var AR_START_OK_RE = /^\u0627\u0644/;                                  /* "ال" في الأول */
+  var AR_END_VIS_RE = /\u0644\u0627$/;                                   /* "لا" في الآخر = "ال" معكوسة */
+  var AR_START_BAD_RE = /^[\u0629\u0649\u0626\u0624\u0621]/;             /* مستحيل تبدأ بيها كلمة */
+  var AR_END_LOG_RE = /[\u0629\u0649]$/;                                 /* ة أو ى في الآخر */
+  var LTR_CHAR_RE = /[A-Za-z0-9\u0660-\u0669]/;
+  var LTR_NEUTRAL_RE = /[ .,:;\/\-\+%$&'\u00a0\u2013\u2014]/;
+  var MIRROR = {
+    '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{',
+    '<': '>', '>': '<', '\u00ab': '\u00bb', '\u00bb': '\u00ab',
+    '\u2039': '\u203a', '\u203a': '\u2039'
+  };
+
+  /* إشارات ترتيب الحروف في نص واحد (قبل ما يتصلّح) */
+  function orientationEvidence(raw) {
+    var ev = { vis: 0, log: 0 };
+    String(raw == null ? '' : raw).split(/[\s\u00a0\u200e\u200f]+/).forEach(function (tok) {
+      var t = nfkc(tok);
+      if (!t || !AR_LETTER_RE.test(t)) return;
+      if (AR_START_OK_RE.test(t)) ev.log += 2;
+      if (AR_START_BAD_RE.test(t)) ev.vis += 3;
+      if (t.length > 2 && AR_END_VIS_RE.test(t)) ev.vis += 2;
+      if (AR_END_LOG_RE.test(t)) ev.log += 1;
+    });
+    return ev;
+  }
+
+  /* ترتيب المستند كله: بيغلب الرسم ولا القراءة */
+  function documentOrientation(strs) {
+    var vis = 0, log = 0;
+    (strs || []).forEach(function (s) {
+      var ev = orientationEvidence(s);
+      vis += ev.vis;
+      log += ev.log;
+    });
+    if (vis >= 2 && vis >= log * 2) return 'visual';
+    if (log >= 2 && log >= vis * 2) return 'logical';
+    return '';
+  }
+
+  /* ترتيب الرسم -> ترتيب القراءة: نقلب ترتيب المقاطع، والمقاطع
+     اللاتينية (كود، رقم، كلمة إنجليزي) بتفضل بترتيبها، والأقواس بتتعكس */
+  function visualToLogical(s) {
+    var chars = String(s == null ? '' : s).split('');
+    var segs = [];
+    var i = 0;
+    while (i < chars.length) {
+      if (LTR_CHAR_RE.test(chars[i])) {
+        var run = [chars[i]];
+        var j = i + 1;
+        while (j < chars.length) {
+          if (LTR_CHAR_RE.test(chars[j])) { run.push(chars[j]); j++; continue; }
+          if (LTR_NEUTRAL_RE.test(chars[j]) && j + 1 < chars.length && LTR_CHAR_RE.test(chars[j + 1])) {
+            run.push(chars[j]);
+            j++;
+            continue;
+          }
+          break;
+        }
+        segs.push(run.join(''));
+        i = j;
+      } else {
+        segs.push(chars[i]);
+        i++;
+      }
+    }
+    segs.reverse();
+    return segs.join('').replace(/[()\[\]{}<>\u00ab\u00bb\u2039\u203a]/g, function (ch) {
+      return MIRROR[ch] || ch;
+    });
+  }
+
+  /* بيصلّح نص عنصر واحد لو إشاراته أو ترتيب المستند بيقول إنه معكوس */
+  function fixItemDirection(s, docMode) {
+    if (!AR_LETTER_RE.test(s)) return s;
+    var ev = orientationEvidence(s);
+    var mode = docMode || '';
+    if (ev.vis >= 3 && ev.vis > ev.log) mode = 'visual';
+    else if (ev.log >= 3 && ev.log > ev.vis) mode = 'logical';
+    return mode === 'visual' ? visualToLogical(s) : s;
+  }
+
+  /* ------------------------------------------------------------------
+     صفوف من طبقة نص الـ PDF (الترتيب من اليمين للشمال)
+     ------------------------------------------------------------------ */
+  function fixReversedGrade(s) {
+    var t = String(s).replace(/\s+/g, '');
+    var m = t.match(/^([+\-])([A-Fa-f][+\-]?)$/);
+    if (m) return m[2].toUpperCase() + m[1];
+    return s;
+  }
+
+  function pdfRowsFromItems(items) {
+    var cells = [];
+    (items || []).forEach(function (it) {
+      if (!it || !it.str || !String(it.str).trim()) return;
+      var x = it.transform ? it.transform[4] : it.x;
+      var y = it.transform ? it.transform[5] : it.y;
+      if (!isFinite(x) || !isFinite(y)) return;
+      cells.push({ s: String(it.str), x: x, y: y, w: Number(it.width) || 0 });
+    });
+    if (!cells.length) return [];
+
+    // اتجاه الحروف في الملف ده مرة واحدة، وبعدين كل عنصر يتقرر لوحده
+    var docMode = documentOrientation(cells.map(function (c) { return c.s; }));
+    cells.forEach(function (c) { c.s = fixItemDirection(c.s, docMode); });
+
+    // تجميع في صفوف حسب الإحداثي الرأسي
+    cells.sort(function (a, b) { return b.y - a.y; });
+    var groups = [];
+    cells.forEach(function (c) {
+      var g = null;
+      for (var i = groups.length - 1; i >= 0 && i >= groups.length - 6; i--) {
+        if (Math.abs(groups[i].y - c.y) <= 3.5) { g = groups[i]; break; }
+      }
+      if (!g) { g = { y: c.y, cells: [] }; groups.push(g); }
+      g.cells.push(c);
+    });
+
+    var rows = [];
+    groups.forEach(function (grp) {
+      if (grp.cells.length < 2) return;
+
+      // من اليمين للشمال: ترتيب القراءة الطبيعي للعربي
+      var line = grp.cells.slice().sort(function (a, b) { return b.x - a.x; });
+
+      // ارتفاع الخط التقريبي = وسيط ارتفاع الصف
+      var gap = Math.max(8, Math.abs(grp.cells[0].y - grp.y) + 8);
+
+      // عمود = خلية أو أكتر ملزوقة؛ المسافة بين الأعمدة أكبر بكتير من بين الحروف
+      var clusters = [];
+      var cur = null;
+      for (var i = 0; i < line.length; i++) {
+        var c = line[i];
+        if (!cur) { cur = [c]; clusters.push(cur); continue; }
+        var prev = cur[cur.length - 1];
+        var space = prev.x - (c.x + c.w);
+        if (space > gap) { cur = [c]; clusters.push(cur); }
+        else cur.push(c);
+      }
+
+      var out = clusters.map(function (cl) {
+        var s = '';
+        for (var k = 0; k < cl.length; k++) {
+          if (k > 0) {
+            var p = cl[k - 1], q = cl[k];
+            var wordGap = p.x - (q.x + q.w);
+            if (wordGap > 1.6 && !/\s$/.test(s) && !/^\s/.test(q.s)) s += ' ';
+          }
+          s += cl[k].s;
+        }
+        return { s: fixReversedGrade(s), x: cl[0].x };
+      });
+      out.sort(function (a, b) { return a.x - b.x; });
+
+      var row = GPAImport.rowFromCells(out);
+      if (row && row.ok) rows.push(row);
+    });
+    return rows;
+  }
+  /* مسار الصور بيطلع من tesseract بنفس الترتيب المعكوس ساعات، فبنصلّح
+     أسماء الصفوف بنفس القياس اللي فوق */
+  function fixOcrNames(rows) {
+    var list = (rows || []).filter(function (r) { return r && r.name; });
+    if (!list.length) return rows || [];
+    var docMode = documentOrientation(list.map(function (r) { return r.name; }));
+    list.forEach(function (r) { r.name = fixItemDirection(r.name, docMode); });
+    return rows;
+  }
+
+  /* pdf-bidi-end */
+
+  function pdfRowsFromFile(file) {
+    var rows = [];
+    return loadPdfjs().then(function (pdfjs) {
+      return file.arrayBuffer().then(function (buf) {
+        return pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+      });
+    }).then(function (doc) {
+      var pageCount = Math.min(doc.numPages, 6);
+      var scanned = [];
+      var chain = Promise.resolve();
+
+      for (var p = 1; p <= pageCount; p++) {
+        (function (pageNo) {
+          chain = chain.then(function () {
+            return doc.getPage(pageNo).then(function (page) {
+              return page.getTextContent().then(function (content) {
+                var items = (content.items || []).filter(function (it) {
+                  return it && it.str && String(it.str).trim();
+                });
+                if (items.length >= 3) {
+                  rows = rows.concat(pdfRowsFromItems(items));
+                  setImpStatus('بقرا صفحة ' + pageNo + ' من ' + pageCount + '…', pageNo / (pageCount + 1));
+                } else {
+                  scanned.push(page);
+                }
+              });
+            });
+          });
+        })(p);
+      }
+
+      return chain.then(function () {
+        if (rows.length || !scanned.length) return rows;
+        // الـ PDF صور مصوّرة (مفيش طبقة نص): نقرا أول صفحتين بالـ OCR
+        var pages = scanned.slice(0, 2);
+        setImpStatus('الملف صور — بقري الصفحات…', 0.05);
+        var seq = Promise.resolve();
+        pages.forEach(function (page) {
+          seq = seq.then(function () {
+            return renderPageToBlob(page).then(function (blob) {
+              return ocrRows(blob).then(function (r) { rows = rows.concat(r); });
+            });
+          });
+        });
+        return seq.then(function () { return rows; });
+      });
+    });
+  }
+
+  /* ---------- التشغيل ---------- */
+
+  function runImport(file) {
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      IMP.phase = 'error';
+      IMP.error = 'الملف أكبر من 15 ميجا. صغّره أو ارفع صفحة واحدة.';
+      commit();
+      return;
+    }
+
+    IMP.phase = 'busy';
+    IMP.error = '';
+    IMP.rows = [];
+    IMP.added = 0;
+    IMP.skipped = 0;
+    IMP.progress = 0.02;
+    IMP.status = 'بجهّز الملف…';
+    IMP.fileName = file.name || 'الملف';
+    commit();
+    setImpStatus('بجهّز الملف…', 0.02);
+
+    var isPdf = /\.pdf$/i.test(file.name || '') || file.type === 'application/pdf';
+    var job = isPdf ? pdfRowsFromFile(file) : loadTesseract().then(function () { return ocrRows(file); });
+
+    job.then(function (rows) {
+      rows = (rows || []).filter(function (r) { return r && (r.code || r.name); });
+      var known = {};
+      S.courses.forEach(function (c) {
+        if (c.code) known[GPAImport.canonCode(c.code)] = true;
+      });
+      var out = GPAImport.dedupe(rows, S.scale);
+      out.forEach(function (r) {
+        r.existing = !!(r.code && known[GPAImport.canonCode(r.code)]);
+        r.checked = !!r.checked && !!r.ok && !r.existing && !r.lowConfidence;
+      });
+      IMP.rows = out;
+      IMP.phase = out.length ? 'review' : 'error';
+      if (!out.length) {
+        IMP.error = 'مفيش مواد واضحة في الملف ده. جرّب صورة أوضح أو صفحة الترانزكريبت لوحدها.';
+      }
+      commit();
+    }).catch(function (err) {
+      // العامل ممكن يبقى مات بعد الخطأ: نرميه عشان المحاولة الجاية تفتح واحد جديد
+      ocrWorker = null;
+      ocrLoading = null;
+      IMP.phase = 'error';
+      IMP.error = 'مش عارف أقرا الملف ده. جرّب صورة أوضح أو PDF فيه نص.' + (err && err.message ? ' (' + err.message + ')' : '');
+      commit();
+    });
+  }
+
+  function startImport(file) {
+    if (typeof GPAImport === 'undefined') {
+      IMP.phase = 'error';
+      IMP.error = 'ملفات القراءة مش محمّلة. اعمل تحديث للصفحة وجرب تاني.';
+      commit();
+      return;
+    }
+    runImport(file);
+  }
+
+  function addImported() {
+    var added = 0, skipped = 0, dup = 0;
+    var seen = {};
+    S.courses.forEach(function (c) { if (c.code) seen[GPAImport.canonCode(c.code)] = true; });
+
+    IMP.rows.forEach(function (row) {
+      if (!row.checked) return;
+      var course = GPAImport.toCourse(row, S.scale, S.system);
+      if (course.code) course.code = GPAImport.canonCode(course.code) || course.code;
+      if (!course.name) course.name = course.code || 'مادة';
+      if (!(weightOf(course) > 0)) { skipped++; return; }
+      if (course.code && seen[course.code]) { dup++; return; }
+      S.courses.push(normalizeCourse(course));
+      if (course.code) seen[course.code] = true;
+      added++;
+    });
+
+    IMP.added = added;
+    IMP.skipped = skipped + dup;
+    IMP.phase = 'done';
+    IMP.rows = [];
+    S.step = 3;
+    commit();
+  }
+
+  /* ---------- الواجهة ---------- */
+
+  function renderImportReview() {
+    var wrap = h('div', {});
+    var total = IMP.rows.length, ready = 0, need = 0, checked = 0, unsure = 0;
+    IMP.rows.forEach(function (r) {
+      if (r.ok) ready++; else need++;
+      if (r.checked) checked++;
+      if (r.lowConfidence) unsure++;
+    });
+
+    wrap.appendChild(h('div', { class: 'note info' }, [
+      h('p', {
+        style: 'margin:0 0 4px',
+        text: 'لقيت ' + total + ' مادة في «' + IMP.fileName + '» — ' + ready + ' جاهزة و' + need + ' محتاجة مراجعة' +
+          (unsure ? '، ومنها ' + unsure + ' قراية مش واثقة فيها (معلّمة بلون)' : '') + '.'
+      }),
+      h('p', {
+        class: 'small',
+        style: 'margin:0',
+        text: 'شيل علامة الصح من أي مادة مش عايزها، وصحّح الاسم أو الوزن أو التقدير لو القراءة غلطت.'
+      })
+    ]));
+
+    var tbody = h('tbody', {});
+
+    IMP.rows.forEach(function (row) {
+      var cb = h('input', { type: 'checkbox', style: 'width:18px;height:18px' });
+      cb.checked = !!row.checked;
+      cb.addEventListener('change', function () {
+        row.checked = cb.checked;
+        refreshCount();
+      });
+
+      var codeIn = h('input', { type: 'text', maxlength: '20', 'aria-label': 'كود المادة', class: lowConfClass(row, 'code') || undefined });
+      codeIn.value = row.code || '';
+      codeIn.addEventListener('input', function () { row.code = codeIn.value.trim(); });
+
+      var nameIn = h('input', { type: 'text', maxlength: '80', 'aria-label': 'اسم المادة', class: lowConfClass(row, 'name') || undefined, style: 'min-width:150px;text-align:right;direction:rtl' });
+      nameIn.value = row.name || '';
+      nameIn.addEventListener('input', function () { row.name = nameIn.value.trim(); });
+
+      var weightIn = h('input', { type: 'text', inputmode: 'decimal', maxlength: '6', 'aria-label': 'الوزن', class: lowConfClass(row, 'weight') || undefined });
+      weightIn.value = row.weight === '' || row.weight == null ? '' : String(row.weight);
+      weightIn.addEventListener('input', function () { row.weight = weightIn.value.trim(); });
+
+      var gradeIn = h('input', { type: 'text', maxlength: '4', 'aria-label': 'التقدير', class: lowConfClass(row, 'grade') || undefined });
+      gradeIn.value = row.grade || '';
+      gradeIn.addEventListener('input', function () { row.grade = gradeIn.value.trim().toUpperCase(); });
+
+      var notes = [];
+      if (row.existing) notes.push('موجودة عندك');
+      if (row.duplicate) notes.push(row.checked ? 'أفضل تقدير من المكرر' : 'مكررة');
+      (row.flags || []).forEach(function (f) {
+        if (FLAG_LABELS[f]) notes.push(FLAG_LABELS[f]);
+      });
+      var confText = confidenceText(row);
+      if (confText && row.lowConfidence) notes.push(confText);
+
+      tbody.appendChild(h('tr', {}, [
+        h('td', {}, cb),
+        h('td', {}, codeIn),
+        h('td', {}, nameIn),
+        h('td', {}, weightIn),
+        h('td', {}, gradeIn),
+        h('td', {}, h('span', {
+          class: 'small ' + (row.ok && !row.existing ? 'muted' : ''),
+          style: row.ok && !row.existing ? '' : 'color:var(--warn);font-weight:700',
+          text: notes.join(' · ') || '—'
+        }))
+      ]));
+    });
+
+    wrap.appendChild(h('div', { class: 'tablewrap', style: 'margin-top:12px' }, h('table', {}, [
+      h('thead', {}, h('tr', {}, [
+        h('th', { text: 'ضيف' }),
+        h('th', { text: 'الكود' }),
+        h('th', { text: 'المادة' }),
+        h('th', { text: 'الوزن' }),
+        h('th', { text: S.system === 'pct' ? 'التقدير (هيتحوّل لنسبة)' : 'التقدير' }),
+        h('th', { text: 'ملاحظات' })
+      ])),
+      tbody
+    ])));
+
+    var countEl = h('span', { class: 'small muted', text: checked + ' مادة مختارة' });
+    function refreshCount() {
+      var n = 0;
+      IMP.rows.forEach(function (r) { if (r.checked) n++; });
+      countEl.textContent = n + ' مادة مختارة';
+    }
+
+    wrap.appendChild(h('div', { class: 'actions', style: 'margin-top:12px' }, [
+      countEl,
+      h('div', { class: 'data-bar' }, [
+        h('button', {
+          class: 'btn small ghost', type: 'button', text: 'إلغاء',
+          onclick: function () { IMP.phase = 'idle'; IMP.rows = []; commit(); }
+        }),
+        h('button', {
+          class: 'btn', type: 'button', text: 'ضيف المواد المختارة',
+          onclick: addImported
+        })
+      ])
+    ]));
+
+    return wrap;
+  }
+
+  function renderImportCard() {
+    var card = h('section', { class: 'card' }, []);
+    card.appendChild(h('h2', { text: 'استيراد المواد من صورة أو PDF' }));
+    card.appendChild(h('p', {
+      class: 'lead',
+      text: 'صوّر ترانزكريبت أو ارفع PDF، والتطبيق يقرا المواد والتقديرات ويسألك تراجعها قبل ما تتضاف. القراءة بتحصل على جهازك — الملف مش بيترفع لأي مكان.'
+    }));
+
+    if (IMP.phase === 'busy') {
+      impStatusEl = h('div', { class: 'imp-status' }, [
+        h('p', { class: 'imp-text', text: IMP.status || 'بقرا الملف…' }),
+        h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(IMP.progress * 100) + '%' }))
+      ]);
+      card.appendChild(impStatusEl);
+      card.appendChild(h('p', {
+        class: 'small muted',
+        text: 'القراءة ممكن تاخد من 10 لـ 40 ثانية حسب حجم الملف. سيب الصفحة مفتوحة.'
+      }));
+      return card;
+    }
+    impStatusEl = null;
+
+    if (IMP.phase === 'review' && IMP.rows.length) {
+      card.appendChild(renderImportReview());
+      return card;
+    }
+
+    if (IMP.phase === 'done') {
+      card.appendChild(h('div', { class: 'note ok', style: 'margin-bottom:12px' }, h('p', {
+        style: 'margin:0',
+        text: 'اتضافت ' + IMP.added + ' مادة من «' + IMP.fileName + '» في الجدول تحت.' +
+          (IMP.skipped ? ' و' + IMP.skipped + ' مادة مش اتضافت (من غير وزن أو مكررة).' : '')
+      })));
+    }
+
+    if (IMP.phase === 'error' && IMP.error) {
+      card.appendChild(h('p', { class: 'err', style: 'margin-bottom:12px', text: IMP.error }));
+    }
+
+    var fileInput = h('input', { type: 'file', accept: 'image/*,application/pdf', style: 'display:none' });
+    fileInput.addEventListener('change', function () {
+      var f = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (f) startImport(f);
+    });
+
+    card.appendChild(h('div', { class: 'importbox' }, [
+      h('button', {
+        class: 'btn', type: 'button',
+        text: IMP.phase === 'done' || IMP.phase === 'error' ? 'استيراد ملف تاني' : 'اختار صورة أو PDF',
+        onclick: function () { fileInput.click(); }
+      }),
+      h('p', { class: 'small muted', style: 'margin:8px 0 0', text: 'JPG أو PNG أو PDF — لحد 15 ميجا' }),
+      fileInput
+    ]));
+
+    card.appendChild(h('p', {
+      class: 'small muted',
+      style: 'margin:10px 0 0',
+      text: 'أحسن نتيجة بتيجي من صورة مستقيمة وإضاءة كويسة. لو القراءة غلطت في مادة، صحّحها في المراجعة قبل ما تضيفها.'
+    }));
+
+    return card;
+  }
+
+  /* =====================================================================
+     الشاشة 3: المواد
+     ===================================================================== */
+
+  var editingId = '';
+
+  function renderStep3() {
+    var isPct = S.system === 'pct';
+    var card = h('section', { class: 'card' }, []);
+    card.appendChild(h('h2', { text: 'المواد' }));
+    card.appendChild(h('p', {
+      class: 'lead',
+      text: 'ضيف كل مادة ووزنها (' + weightLabel() + ') والتقدير. المواد اللي لسه بتمتحنها خليها «قيد الدراسة» عشان الحاسبة تقولك محتاج كام في الفاينل.'
+    }));
+
+    var errorBox = h('p', { class: 'err', style: 'display:none' });
+
+    var codeInput = h('input', { id: 'cf-code', type: 'text', maxlength: '20', placeholder: 'CS301' });
+    var nameInput = h('input', { id: 'cf-name', type: 'text', maxlength: '80', placeholder: 'اسم المادة' });
+    var weightInput = numInput('cf-weight', '', { step: '0.5', min: '0', placeholder: S.system === 'units' ? '2' : '3' });
+
+    var gradeSelect = h('select', { id: 'cf-grade' }, S.scale.filter(function (r) { return r.grade; }).map(function (r) {
+      return h('option', { value: r.grade, text: r.grade });
+    }));
+    var percentInput = numInput('cf-percent', '', { min: '0', max: '100', placeholder: '78.5' });
+
+    var statusSelect = h('select', { id: 'cf-status' }, [
+      h('option', { value: 'done', text: 'خلصت (ليها تقدير)' }),
+      h('option', { value: 'progress', text: 'قيد الدراسة' })
+    ]);
+
+    var progressBox = h('div', { class: 'grid', style: 'margin-top:12px;display:none' }, [
+      field('درجة أعمال السنة', numInput('cf-cw', '', { min: '0', placeholder: '32' }), 'الدرجة اللي خدتها من أعمال السنة'),
+      field('أعمال السنة من', numInput('cf-cwmax', '40', { min: '0' })),
+      field('الفاينل من', numInput('cf-finmax', '60', { min: '1' }))
+    ]);
+
+    var valueField = isPct
+      ? field('النسبة المئوية %', percentInput)
+      : field('التقدير', gradeSelect);
+
+    statusSelect.addEventListener('change', function () {
+      progressBox.style.display = statusSelect.value === 'progress' ? 'grid' : 'none';
+    });
+
+    var form = h('div', { class: 'card', style: 'background:var(--bg);box-shadow:none' }, [
+      editNote,
+      h('div', { class: 'grid' }, [
+        field('كود المادة (اختياري)', codeInput),
+        field('اسم المادة', nameInput),
+        field('الوزن (' + weightLabel() + ')', weightInput),
+        field('الحالة', statusSelect),
+        valueField
+      ]),
+      progressBox,
+      errorBox
+    ]);
+
+    var submitBtn = h('button', { class: 'btn', type: 'button', text: 'أضف المادة' });
+
+    /* علامة ظاهرة إن الفورم بيعمل تعديل مش إضافة. من غيرها كان ممكن تفضل
+       شايف «أضف المادة» وتحفظ فوق مادة قديمة من غير ما تاخد بالك. */
+    var editNote = h('div', { class: 'note', style: 'display:none;margin:0 0 12px' }, [
+      h('span', { text: 'بتعدّل: ' }),
+      h('b', { text: '' }),
+      h('button', {
+        class: 'btn small ghost', type: 'button', text: 'إلغاء التعديل',
+        style: 'margin-inline-start:10px',
+        onclick: function () { editingId = ''; commit(); }
+      })
+    ]);
+
+    function readForm() {
+      return {
+        code: codeInput.value.trim(),
+        name: nameInput.value.trim(),
+        weight: weightInput.value.trim(),
+        status: statusSelect.value,
+        grade: gradeSelect ? gradeSelect.value : '',
+        percent: percentInput.value.trim(),
+        cwScore: document.getElementById('cf-cw').value.trim(),
+        cwMax: document.getElementById('cf-cwmax').value.trim(),
+        finalMax: document.getElementById('cf-finmax').value.trim()
+      };
+    }
+
+    function fail(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+    }
+
+    submitBtn.addEventListener('click', function () {
+      errorBox.style.display = 'none';
+      var draft = readForm();
+      if (!draft.name) return fail('اكتب اسم المادة الأول.');
+      if (!(weightOf(draft) > 0)) return fail('الوزن لازم يكون رقم أكبر من صفر.');
+      if (toNum(draft.weight) > 60) return fail('الوزن ده كبير أوي — اتأكد إنك كتبته صح (مثال: 3).');
+      if (draft.status === 'done') {
+        if (isPct) {
+          var p = toNum(draft.percent);
+          if (!isFinite(p) || p < 0 || p > 100) return fail('اكتب نسبة مئوية بين 0 و100.');
+        } else if (!draft.grade) {
+          return fail('اختار التقدير.');
+        }
+      } else {
+        var finMax = toNum(draft.finalMax), cwMax = toNum(draft.cwMax), cwScore = toNum(draft.cwScore);
+        if (!isFinite(finMax) || finMax <= 0) return fail('اكتب درجة الفاينل (من كام).');
+        if (!isFinite(cwMax) || cwMax < 0) return fail('اكتب درجة أعمال السنة من كام.');
+        if (!isFinite(cwScore) || cwScore < 0) draft.cwScore = '0';
+        if (toNum(draft.cwScore) > cwMax) return fail('درجة أعمال السنة أكبر من الحد الأقصى.');
+      }
+
+      if (editingId) {
+        for (var i = 0; i < S.courses.length; i++) {
+          if (S.courses[i].id === editingId) {
+            var merged = normalizeCourse(draft);
+            merged.id = editingId;
+            S.courses[i] = merged;
+            break;
+          }
+        }
+        editingId = '';
+      } else {
+        S.courses.push(normalizeCourse(draft));
+      }
+      S.step = 3;
+      commit();
+    });
+
+    card.appendChild(form);
+    card.appendChild(h('div', { class: 'actions', style: 'margin-top:12px' }, [
+      h('span', { class: 'small muted', text: S.courses.length ? 'عدد المواد: ' + S.courses.length : '' }),
+      submitBtn
+    ]));
+
+    if (!S.courses.length) {
+      card.appendChild(h('div', { class: 'empty', text: 'لسه مفيش مواد. ابدأ بأول مادة من الفورم اللي فوق.' }));
+    } else {
+      var rows = S.courses.map(function (c, idx) {
+        var valueCell = S.system === 'pct'
+          ? (c.status === 'done' ? (c.percent ? c.percent + '%' : '—') : '—')
+          : (c.grade || '—');
+        var detail = c.status === 'progress'
+          ? 'أعمال ' + (c.cwScore || '0') + '/' + (c.cwMax || '0') + ' · فاينل من ' + (c.finalMax || '0')
+          : '';
+        return h('tr', {}, [
+          h('td', {}, [
+            h('div', { style: 'font-weight:700', text: c.name }),
+            h('div', { class: 'small muted', text: [c.code, detail].filter(Boolean).join(' · ') })
+          ]),
+          h('td', { class: 'num', text: c.weight }),
+          h('td', {}, h('span', { class: 'chip ' + (c.status === 'done' ? 'done' : 'prog'), text: c.status === 'done' ? 'خلصت' : 'قيد الدراسة' })),
+          h('td', { class: 'num', text: valueCell }),
+          h('td', {}, [
+            h('button', {
+              class: 'btn small ghost', type: 'button', text: 'تعديل',
+              onclick: function () {
+                editingId = c.id;
+                editNote.style.display = 'block';
+                editNote.querySelector('b').textContent = c.name;
+                codeInput.value = c.code;
+                nameInput.value = c.name;
+                weightInput.value = c.weight;
+                statusSelect.value = c.status;
+                progressBox.style.display = c.status === 'progress' ? 'grid' : 'none';
+                if (gradeSelect) gradeSelect.value = c.grade;
+                percentInput.value = c.percent;
+                document.getElementById('cf-cw').value = c.cwScore;
+                document.getElementById('cf-cwmax').value = c.cwMax;
+                document.getElementById('cf-finmax').value = c.finalMax;
+                submitBtn.textContent = 'حفظ التعديل';
+                nameInput.focus();
+              }
+            }),
+            h('button', {
+              class: 'btn small danger', type: 'button', text: 'حذف',
+              onclick: function () {
+                S.courses.splice(idx, 1);
+                editingId = '';
+                commit();
+              }
+            })
+          ])
+        ]);
+      });
+      card.appendChild(h('div', { class: 'tablewrap', style: 'margin-top:14px' }, [
+        h('table', {}, [
+          h('thead', {}, h('tr', {}, [
+            h('th', { text: 'المادة' }),
+            h('th', { text: 'الوزن' }),
+            h('th', { text: 'الحالة' }),
+            h('th', { text: S.system === 'pct' ? 'النسبة' : 'التقدير' }),
+            h('th', { text: '' })
+          ])),
+          h('tbody', {}, rows)
+        ])
+      ]));
+    }
+
+    card.appendChild(h('div', { class: 'actions', style: 'margin-top:16px' }, [
+      h('button', { class: 'btn small ghost', type: 'button', text: 'رجوع', onclick: function () { S.step = 2; commit(); } }),
+      h('button', { class: 'btn', type: 'button', text: 'التالي: النتيجة', onclick: function () { editingId = ''; S.step = 4; commit(); } })
+    ]));
+
+    return h('div', {}, [renderImportCard(), card]);
+  }
+
+  /* =====================================================================
+     الشاشة 4: النتيجة
+     ===================================================================== */
+
+  function maxPoints() {
+    var max = 0;
+    S.scale.forEach(function (r) {
+      var p = toNum(r.points);
+      if (isFinite(p) && p > max) max = p;
+    });
+    return max || 4;
+  }
+
+  function closestGrade(value) {
+    var best = null, bestDiff = Infinity;
+    S.scale.forEach(function (r) {
+      var p = toNum(r.points);
+      if (!isFinite(p)) return;
+      var diff = Math.abs(p - value);
+      if (diff < bestDiff) { bestDiff = diff; best = r; }
+    });
+    return best;
+  }
+
+  function renderStep4() {
+    var isPct = S.system === 'pct';
+    var result = computeAverage(S.courses, S.scale, isPct ? 'pct' : 'gpa');
+    var card = h('section', { class: 'card' }, []);
+    card.appendChild(h('h2', { text: 'النتيجة' }));
+    card.appendChild(h('p', {
+      class: 'lead',
+      text: [collegeLabel(), systemLabel()].filter(Boolean).join(' · ') || 'لسه مختارتش كلية — تقدر ترجع للخطوة الأولى.'
+    }));
+
+    if (result.value === null) {
+      card.appendChild(h('div', { class: 'empty', text: 'مفيش مواد ليها تقدير لسه. ارجع لخطوة المواد وضيف موادك.' }));
+    } else {
+      var hero = h('div', { class: 'hero' }, []);
+      hero.appendChild(h('div', { class: 'lbl', text: isPct ? 'متوسط النسبة المئوية' : 'المعدل التراكمي' }));
+      hero.appendChild(h('div', { class: 'val', text: isPct ? fmt(result.value, 1) + '%' : fmt(result.value, 2) }));
+      var gradeLabelText;
+      if (isPct) {
+        var g = gradeForPercent(S.scale, result.value);
+        gradeLabelText = g ? 'التقدير: ' + g.grade : '';
+      } else {
+        var cg = closestGrade(result.value);
+        gradeLabelText = (cg ? 'تقدير تقريبي: ' + cg.grade : '') + ' · من ' + fmt(maxPoints(), 2);
+      }
+      hero.appendChild(h('div', { class: 'sub', text: gradeLabelText }));
+      hero.appendChild(h('div', {
+        class: 'meta',
+        text: result.counted + ' مادة محسوبة · ' + fmt(result.weight, 1) + ' ' + weightLabel()
+      }));
+      card.appendChild(hero);
+
+      var inProgress = S.courses.filter(function (c) { return c.status === 'progress'; });
+      var stats = h('div', { class: 'stats' }, [
+        h('div', { class: 'stat' }, [h('b', { text: String(result.counted) }), h('span', { text: 'مواد محسوبة' })]),
+        h('div', { class: 'stat' }, [h('b', { text: fmt(result.weight, 1) }), h('span', { text: weightLabel() + ' محققة' })]),
+        h('div', { class: 'stat' }, [h('b', { text: String(inProgress.length) }), h('span', { text: 'مواد قيد الدراسة' })])
+      ]);
+      card.appendChild(stats);
+
+      /* معدل من غير مواد المستخدم فاكرها داخلة = رقم غلط من غير ما حد ياخد باله */
+      var skipped = excludedCourses(S.courses, S.scale, isPct ? 'pct' : 'gpa');
+      if (skipped.length) {
+        var reasons = {
+          grade: 'تقديرها مش موجود في جدول التقديرات',
+          percent: 'مكتوبة من غير نسبة مئوية',
+          weight: 'وزنها صفر'
+        };
+        card.appendChild(h('div', { class: 'note', style: 'margin-top:12px' }, [].concat(
+          h('p', { style: 'margin:0 0 6px;font-weight:700', text: skipped.length + ' مادة مش داخلة في الحساب:' }),
+          skipped.map(function (item) {
+            return h('div', {
+              class: 'small',
+              text: '• ' + (item.course.name || item.course.code || 'مادة') + ' — ' + (reasons[item.reason] || '')
+            });
+          })
+        )));
+      }
+    }
+
+    // التقدم نحو التخرج
+    var totalWeightInput = numInput('inp-total-weight', S.totalWeight, { min: '1', step: '1', placeholder: 'مثال: 132' });
+    totalWeightInput.addEventListener('input', function (e) { S.totalWeight = e.target.value; save(); });
+    totalWeightInput.addEventListener('change', function () { commit(); });
+
+    var gradBox = h('div', { class: 'card', style: 'background:var(--bg);box-shadow:none;margin-top:16px' }, [
+      h('h2', { style: 'font-size:16px', text: 'الباقي للتخرج' }),
+      h('div', { class: 'grid' }, [
+        field('إجمالي ' + weightLabel() + ' المطلوبة للتخرج', totalWeightInput, 'لو مش عارفها سيبها فاضية.')
+      ])
+    ]);
+    var total = toNum(S.totalWeight);
+    var done = 0;
+    S.courses.forEach(function (c) { if (c.status === 'done') done += weightOf(c); });
+    if (isFinite(total) && total > 0) {
+      var remaining = Math.max(0, total - done);
+      gradBox.appendChild(h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.min(100, (done / total) * 100) + '%' })));
+      gradBox.appendChild(h('p', { class: 'small muted', style: 'margin:8px 0 0', text: 'خلصت ' + fmt(done, 1) + ' من ' + fmt(total, 1) + ' — فاضل ' + fmt(remaining, 1) + '.' }));
+    }
+    card.appendChild(gradBox);
+
+    // الدرجة المطلوبة في الفاينل
+    var inProgressCourses = S.courses.filter(function (c) { return c.status === 'progress'; });
+    if (inProgressCourses.length) {
+      card.appendChild(h('h2', { style: 'font-size:16px;margin:22px 0 4px', text: 'محتاج كام في الفاينل؟' }));
+      card.appendChild(h('p', { class: 'small muted', style: 'margin:0 0 6px', text: 'محسوبة على أساس الدرجات اللي دخلتها. التقدير اللي جنبه باللون الأخضر هو أعلى تقدير لسه ممكن توصله.' }));
+
+      inProgressCourses.forEach(function (course) {
+        var ceiling = maxPossiblePercent(course);
+        var topRow = isFinite(ceiling) ? gradeForPercent(S.scale, ceiling) : null;
+        var box = h('div', { class: 'need' }, []);
+        box.appendChild(h('div', { class: 'head' }, [
+          h('b', { text: course.name }),
+          h('span', { text: 'أعمال ' + (course.cwScore || '0') + '/' + (course.cwMax || '0') + ' · الفاينل من ' + (course.finalMax || '0') })
+        ]));
+
+        var grid = h('div', { class: 'needgrid' }, []);
+        S.scale.forEach(function (row) {
+          var minPct = toNum(row.min);
+          if (!isFinite(minPct)) return;
+          if (row.grade === 'F' || row.grade === 'راسب') return;
+          var need = neededFinalMark(course, minPct);
+          if (!need) return;
+          var cls = 'needitem';
+          var text;
+          if (need.mark <= 0) { cls += ' safe'; text = 'مضمون'; }
+          else if (need.mark > need.max) { cls += ' impossible'; text = 'مش متاح'; }
+          else { text = 'محتاج ' + fmt(need.mark, 1) + ' من ' + fmt(need.max, 0) + ' (' + fmt(Math.max(0, need.percent), 0) + '%)'; }
+          if (topRow && row.grade === topRow.grade && need.mark > 0 && need.mark <= need.max) cls += ' top';
+          grid.appendChild(h('div', { class: cls }, [h('span', { class: 'g', text: row.grade }), h('span', { text: text })]));
+        });
+        box.appendChild(grid);
+
+        if (isFinite(ceiling)) {
+          box.appendChild(h('p', { class: 'small muted', style: 'margin:10px 0 0', text: 'أعلى تقدير ممكن دلوقتي: ' + (topRow ? topRow.grade : '—') + ' (أقصى نسبة ' + fmt(ceiling, 1) + '%)' }));
+        }
+        card.appendChild(box);
+      });
+    }
+
+    // طريقة الحساب
+    var method = h('details', { class: 'method' }, [
+      h('summary', { text: 'طريقة الحساب' }),
+      h('p', {}, isPct
+        ? 'المتوسط = مجموع (نسبة كل مادة × وزنها) ÷ مجموع أوزان المواد اللي ليها نسبة. المواد قيد الدراسة مش داخلة في الحساب لحد ما تاخد تقدير.'
+        : 'المعدل = مجموع (نقاط كل تقدير × وزن المادة) ÷ مجموع أوزان المواد اللي ليها تقدير. المواد قيد الدراسة مش داخلة في الحساب لحد ما تاخد تقدير.'),
+      h('p', {}, 'درجة الفاينل المطلوبة = (أقل نسبة للتقدير × إجمالي درجة المادة) − درجة أعمال السنة. إجمالي درجة المادة = أعمال السنة + الفاينل.')
+    ]);
+    card.appendChild(method);
+
+    card.appendChild(h('div', { class: 'actions', style: 'margin-top:16px' }, [
+      h('button', { class: 'btn small ghost', type: 'button', text: 'رجوع', onclick: function () { S.step = 3; commit(); } }),
+      h('button', { class: 'btn', type: 'button', text: 'لو أعدت مادة؟', onclick: function () { S.step = 5; commit(); } })
+    ]));
+
+    return card;
+  }
+
+  /* =====================================================================
+     الشاشة 5: إعادة المادة
+     ===================================================================== */
+
+  function renderStep5() {
+    var isPct = S.system === 'pct';
+    var card = h('section', { class: 'card' }, []);
+    card.appendChild(h('h2', { text: 'لو أعدت مادة' }));
+    card.appendChild(h('p', { class: 'lead', text: 'اختار مادة خلصتها والتقدير الجديد اللي بتفكر فيه، وشوف المعدل هيبقى كام قبل ما تقرر.' }));
+
+    var graded = S.courses.filter(function (c) { return c.status === 'done'; });
+    if (!graded.length) {
+      card.appendChild(h('div', { class: 'empty', text: 'محتاج مادة واحدة على الأقل ليها تقدير عشان تجرب.' }));
+      card.appendChild(h('div', { class: 'actions', style: 'margin-top:8px' }, [
+        h('button', { class: 'btn small ghost', type: 'button', text: 'رجوع للمواد', onclick: function () { S.step = 3; commit(); } })
+      ]));
+      return card;
+    }
+
+    var selected = null;
+    for (var i = 0; i < graded.length; i++) {
+      if (graded[i].id === S.retake.id) { selected = graded[i]; break; }
+    }
+    if (!selected) { selected = graded[0]; S.retake.id = selected.id; }
+
+    var courseSelect = h('select', {
+      id: 'rt-course',
+      onchange: function (e) { S.retake.id = e.target.value; save(); render(); }
+    }, graded.map(function (c) {
+      var opt = h('option', { value: c.id, text: (c.code ? c.code + ' — ' : '') + c.name });
+      if (c.id === selected.id) opt.selected = true;
+      return opt;
+    }));
+
+    var currentLabel = isPct ? (selected.percent ? selected.percent + '%' : '—') : (selected.grade || '—');
+
+    var newControl;
+    var paintResult = function () {};
+    if (isPct) {
+      newControl = numInput('rt-value', S.retake.value, { min: '0', max: '100', placeholder: '90' });
+      // بنعيد رسم النتيجة بس: إعادة رسم الصفحة كلها كانت بتشيل التركيز بعد أول رقم
+      newControl.addEventListener('input', function (e) { S.retake.value = e.target.value; save(); paintResult(); });
+    } else {
+      newControl = h('select', {
+        id: 'rt-value',
+        onchange: function (e) { S.retake.value = e.target.value; save(); render(); }
+      }, S.scale.filter(function (r) { return r.grade; }).map(function (r) {
+        var opt = h('option', { value: r.grade, text: r.grade + ' (' + fmt(toNum(r.points), 2) + ')' });
+        if (r.grade === S.retake.value) opt.selected = true;
+        return opt;
+      }));
+      if (!S.retake.value) S.retake.value = selected.grade;
+    }
+
+    card.appendChild(h('div', { class: 'grid' }, [
+      field('المادة', courseSelect, 'تقديرها الحالي: ' + currentLabel),
+      field(isPct ? 'النسبة الجديدة' : 'التقدير الجديد', newControl)
+    ]));
+
+    var resultBox = h('div', { class: 'hero', style: 'margin-top:18px' }, []);
+
+    paintResult = function () {
+      var overrideValue = isPct ? toNum(S.retake.value) : toNum((gradeRow(S.scale, S.retake.value) || {}).points);
+      var before = computeAverage(S.courses, S.scale, isPct ? 'pct' : 'gpa');
+      var after = averageWithOverride(S.courses, S.scale, isPct ? 'pct' : 'gpa', selected.id, overrideValue);
+      resultBox.textContent = '';
+      if (before.value === null) {
+        resultBox.appendChild(h('div', { class: 'lbl', text: 'مفيش معدل لسه' }));
+      } else if (after === null || !isFinite(overrideValue)) {
+        resultBox.appendChild(h('div', { class: 'lbl', text: 'اختار ' + (isPct ? 'نسبة' : 'تقدير') + ' عشان نحسب' }));
+      } else {
+        var diff = after - before.value;
+        resultBox.appendChild(h('div', { class: 'lbl', text: 'المعدل بعد الإعادة' }));
+        resultBox.appendChild(h('div', { class: 'val', text: isPct ? fmt(after, 1) + '%' : fmt(after, 2) }));
+        var sign = diff > 0.0005 ? '+' : '';
+        var diffText = Math.abs(diff) < 0.0005
+          ? 'مفيش فرق'
+          : 'الفرق ' + sign + fmt(diff, isPct ? 1 : 2) + ' عن معدلك الحالي (' + (isPct ? fmt(before.value, 1) + '%' : fmt(before.value, 2)) + ')';
+        resultBox.appendChild(h('div', { class: 'sub', text: diffText }));
+        resultBox.appendChild(h('div', { class: 'meta', text: 'الحساب على إن المادة بتتحسب مرة واحدة بالتقدير الجديد (استبدال)، وهو الشائع في الجامعات المصرية.' }));
+      }
+    };
+    paintResult();
+    card.appendChild(resultBox);
+
+    card.appendChild(h('div', { class: 'actions', style: 'margin-top:16px' }, [
+      h('button', { class: 'btn small ghost', type: 'button', text: 'رجوع للنتيجة', onclick: function () { S.step = 4; commit(); } })
+    ]));
+
+    return card;
+  }
+
+  /* =====================================================================
+     نسخة احتياطية وتصفير
+     ===================================================================== */
+
+  function renderDataBar() {
+    var bar = h('div', { class: 'card', style: 'box-shadow:none;background:transparent;border-style:dashed;padding:14px' }, []);
+    if (storageFailed) {
+      bar.appendChild(h('div', { class: 'note', style: 'margin-bottom:10px' }, h('p', {
+        style: 'margin:0;font-weight:700',
+        text: 'المتصفح رافض يحفظ البيانات (التخزين ممتلئ أو مقفول). خد نسخة احتياطية قبل ما تقفل الصفحة.'
+      })));
+    }
+    bar.appendChild(h('div', { class: 'actions' }, [
+      h('span', { class: 'small muted', text: 'بياناتك محفوظة في المتصفح على جهازك. خد نسخة لو هتغيّر جهاز أو تمسح بيانات المتصفح.' }),
+      h('div', { class: 'data-bar' }, [
+        h('button', {
+          class: 'btn small ghost', type: 'button', text: 'نسخة احتياطية',
+          onclick: function () {
+            var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+            var url = URL.createObjectURL(blob);
+            var a = h('a', { href: url, download: 'gpa-backup.json' });
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+          }
+        }),
+        h('button', {
+          class: 'btn small ghost', type: 'button', text: 'استعادة من نسخة',
+          onclick: function () { fileInput.click(); }
+        }),
+        h('button', {
+          class: 'btn small danger', type: 'button', text: 'تصفير الكل',
+          onclick: function () {
+            if (!window.confirm('هتمسح كل المواد وجدول التقديرات من الجهاز. متأكد؟')) return;
+            S = blankState();
+            commit();
+          }
+        })
+      ])
+    ]));
+
+    var fileInput = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none' });
+    fileInput.addEventListener('change', function () {
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(String(reader.result));
+          if (!window.confirm('النسخة دي هتستبدل كل البيانات اللي على الجهاز دلوقتي. تكمل؟')) return;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          load();
+          S.step = 1;
+          commit();
+        } catch (e) {
+          window.alert('الملف مش نسخة صحيحة.');
+        }
+      };
+      reader.readAsText(file);
+    });
+    bar.appendChild(fileInput);
+
+    return bar;
+  }
+
+  /* =====================================================================
+     التشغيل
+     ===================================================================== */
+
+  function render() {
+    renderNav();
+    app.textContent = '';
+    var view;
+    if (S.step === 1) view = renderStep1();
+    else if (S.step === 2) view = renderStep2();
+    else if (S.step === 3) view = renderStep3();
+    else if (S.step === 4) view = renderStep4();
+    else view = renderStep5();
+    app.appendChild(view);
+    app.appendChild(renderDataBar());
+  }
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
