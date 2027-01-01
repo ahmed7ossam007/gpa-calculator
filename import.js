@@ -13,13 +13,16 @@
 
   /* حدود أمان للصور: صورة واحدة بأبعاد غريبة كانت بتوقّع التاب على الموبايل
      (كانفاس 2200×82560). بنرفض الأبعاد المستحيلة قبل فك التشفير، وبنصغّر
-     أي صورة كبيرة لمساحة آمنة قبل ما تتقرا. */
+     أي صورة كبيرة لمساحة آمنة قبل ما تتقرا.
+     لو مقدرناش نقرا أبعاد صورة معروفة (JPEG مثلاً) بنرفضها بدل ما نفكها
+     بالحجم الكامل ونتحقق بعدها: فك التشفير نفسه هو اللي بياكل الذاكرة. */
   var IMAGE_LIMITS = {
     maxSide: 8000,          // أقصى ضلع بعد التصغير
     maxPixels: 16000000,    // أقصى مساحة بعد التصغير (16 ميجابكسل)
-    rejectSide: 20000,      // أقصى ضلع في الملف الأصلي
-    rejectPixels: 80000000, // أقصى مساحة في الملف الأصلي (80 ميجابكسل)
-    rejectRatio: 12         // أقصى نسبة بين الطول والعرض
+    rejectSide: 16000,      // أقصى ضلع في الملف الأصلي
+    rejectPixels: 40000000, // أقصى مساحة في الملف الأصلي (40 ميجابكسل)
+    rejectRatio: 12,        // أقصى نسبة بين الطول والعرض
+    headerBytes: 1048576    // بنقرا أول ميجا من الملف عشان نلاقي هيدر الصورة
   };
 
   /* أبعاد الصورة من أول بايتات الملف، من غير فك تشفير كامل */
@@ -29,8 +32,10 @@
     function u32(o) {
       return ((bytes[o] << 24) | (bytes[o + 1] << 16) | (bytes[o + 2] << 8) | bytes[o + 3]) >>> 0;
     }
-    // PNG
+    // PNG: لازم أول شانك يكون IHDR بطول 13، وإلا الأبعاد مش موثوقة
     if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+      var ihdr = String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]);
+      if (ihdr !== 'IHDR' || u32(8) !== 13) return { format: 'png', width: 0, height: 0 };
       return { format: 'png', width: u32(16), height: u32(20) };
     }
     // GIF
@@ -92,17 +97,33 @@
     return 'أبعاد الصورة ' + w + '×' + h + ' أكبر من اللي ينفع يتقرا على الجهاز. صغّرها أو صوّر الجدول لوحده.';
   }
 
+  function unknownSizeMessage() {
+    return 'مش قادر أتأكد من أبعاد الصورة دي، فمش هفتحها. حوّلها لـ JPG أو PNG عادي وجرب تاني.';
+  }
+
+  /* أخطاء الحدود دي رسالتها للمستخدم جاهزة: الصفحة بتعرضها زي ما هي
+     بدل ما تلفها في «مش عارف أقرا الملف» */
+  function guardError(message) {
+    var err = new Error(message);
+    err.guard = true;
+    return err;
+  }
+
   /* بنقرا أبعاد الملف قبل فك التشفير. لو الأبعاد مستحيلة، بنرفض بهدوء
-     بدل ما المتصفح يحاول يفك صورة بمئات الميجابايت ويقع. */
+     بدل ما المتصفح يحاول يفك صورة بمئات الميجابايت ويقع.
+     صورة معروفة النوع ومقدرناش نقرا أبعادها = بنرفضها كمان (fail closed)،
+     لأن فك التشفير هو الخطوة اللي بتاكل الذاكرة، ومينفعش نأجل التحقق لبعدها. */
   function checkImageSize(blob) {
     if (!blob || typeof blob.slice !== 'function') return Promise.resolve(null);
-    return blob.slice(0, 65536).arrayBuffer().then(function (buf) {
+    var head = Math.min(blob.size || 0, IMAGE_LIMITS.headerBytes);
+    return blob.slice(0, head).arrayBuffer().then(function (buf) {
       var info = parseImageSize(new Uint8Array(buf));
-      if (!info || !info.width || !info.height) return info || null;
-      if (imageTooBig(info.width, info.height)) throw new Error(tooBigMessage(info.width, info.height));
+      if (!info) return null;
+      if (!info.width || !info.height) throw guardError(unknownSizeMessage());
+      if (imageTooBig(info.width, info.height)) throw guardError(tooBigMessage(info.width, info.height));
       var ratio = info.width / info.height;
       if (ratio > IMAGE_LIMITS.rejectRatio || ratio < 1 / IMAGE_LIMITS.rejectRatio) {
-        throw new Error('الصورة أبعادها غريبة (' + info.width + '×' + info.height + ') — صوّر صفحة الترانزكريبت عادية.');
+        throw guardError('الصورة أبعادها غريبة (' + info.width + '×' + info.height + ') — صوّر صفحة الترانزكريبت عادية.');
       }
       return info;
     });
