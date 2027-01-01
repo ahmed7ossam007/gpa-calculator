@@ -5,23 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; child-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'" />
 <meta name="color-scheme" content="light dark" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='26' font-weight='bold' fill='white' text-anchor='middle'%3EGPA%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='26' font-weight='bold' fill='white' text-anchor='middle'%3EGPA%3C/text%3E%3C/svg%3E" />
 <meta name="referrer" content="no-referrer" />
 <title>حاسبة المعدل التراكمي — لكل الكليات المصرية</title>
 <meta name="description" content="حاسبة معدل تراكمي عربية: نظام الوحدات والساعات المعتمدة، جدول تقديرات قابل للتعديل، الدرجة المطلوبة في الفاينل، وإعادة المادة، واستيراد المواد من صورة أو PDF. بياناتك على جهازك." />
 <style>
+/* الألوان — قاعدة 60 / 30 / 10، نفس نظام الپورتفوليو بالظبط
+   60%  --bg      اللون الأساسي: أرضية الصفحة
+   30%  --card    اللون المساند: الكروت والحقول والشرايط
+   10%  --brand   لمسة واحدة: الأزرار واللينكات والـfocus والـprogress
+   النصوص رمادية محايدة، فمفيش لون تاني بينافس التيل. */
 :root{
-  --bg:#f4f6fb; --card:#ffffff; --ink:#0f172a; --muted:#667085; --line:#e3e8ef;
-  --brand:#1d4ed8; --brand-soft:#e8efff; --accent:#0f766e; --accent-soft:#e6f6f3;
-  --ok:#047857; --ok-soft:#e7f6ef; --warn:#b45309; --warn-soft:#fdf3e3; --bad:#b42318; --bad-soft:#fdeceb;
-  --radius:16px; --shadow:0 1px 2px rgba(15,23,42,.05), 0 12px 32px -18px rgba(15,23,42,.35);
+  --bg:#f2f5f8; --card:#ffffff; --ink:#0c1421; --muted:#56616f; --line:rgba(12,20,33,.12);
+  --brand:#0f766e; --brand-soft:rgba(15,118,110,.11); --brand-ink:#ffffff;
+  --accent:#0f766e; --accent-soft:rgba(15,118,110,.11);
+  --ok:#047857; --ok-soft:#e7f6ef; --warn:#b45309; --warn-soft:#fdf3e3; --bad:#b42318; --bad-soft:#fdeceb; --bad-ink:#ffffff;
+  --radius:16px; --shadow:0 1px 2px rgba(12,20,33,.05), 0 12px 32px -18px rgba(12,20,33,.30);
   --font:"Segoe UI", "Noto Naskh Arabic", Tahoma, "Helvetica Neue", Arial, sans-serif;
 }
 @media (prefers-color-scheme: dark){
   :root{
-    --bg:#0a1120; --card:#101a2c; --ink:#e8eef9; --muted:#9aa8bd; --line:#22304a;
-    --brand:#7aa2ff; --brand-soft:#172440; --accent:#2dd4bf; --accent-soft:#0f2a2a;
-    --ok:#34d399; --ok-soft:#0e2a22; --warn:#fbbf24; --warn-soft:#2a2110; --bad:#f87171; --bad-soft:#2a1414;
+    --bg:#0a1017; --card:#161e29; --ink:#e8eef6; --muted:#94a1b2; --line:rgba(255,255,255,.12);
+    --brand:#2dd4bf; --brand-soft:rgba(45,212,191,.12); --brand-ink:#04211d;
+    --accent:#2dd4bf; --accent-soft:rgba(45,212,191,.12);
+    --ok:#34d399; --ok-soft:#0e2a22; --warn:#fbbf24; --warn-soft:#2a2110; --bad:#f87171; --bad-soft:#2a1414; --bad-ink:#2a1414;
     --shadow:0 1px 2px rgba(0,0,0,.4), 0 16px 40px -24px rgba(0,0,0,.8);
   }
 }
@@ -34,15 +41,15 @@ body{
 a{color:var(--brand)}
 .wrap{max-width:980px;margin:0 auto;padding:0 16px 72px}
 header.top{
-  background:linear-gradient(135deg,#1d4ed8,#0f766e); color:#fff; padding:26px 16px 22px;
+  background:var(--card); color:var(--ink); padding:26px 16px 22px; border-bottom:1px solid var(--line);
   border-bottom-left-radius:26px; border-bottom-right-radius:26px; margin-bottom:18px;
 }
 header.top .inner{max-width:980px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 header.top h1{font-size:24px;margin:0 0 4px;font-weight:800;letter-spacing:-.3px}
-header.top p{margin:0;opacity:.9;font-size:14px}
+header.top p{margin:0;color:var(--muted);font-size:14px}
 .brandmark{
-  width:46px;height:46px;border-radius:14px;background:rgba(255,255,255,.16);
-  display:grid;place-items:center;font-weight:800;font-size:18px;flex:none;border:1px solid rgba(255,255,255,.25)
+  width:46px;height:46px;border-radius:14px;background:var(--bg);
+  display:grid;place-items:center;font-weight:800;font-size:18px;flex:none;border:1px solid var(--line);color:var(--brand)
 }
 nav.steps{display:flex;gap:6px;overflow-x:auto;padding:6px 0 14px;scrollbar-width:none}
 nav.steps::-webkit-scrollbar{display:none}
@@ -52,7 +59,7 @@ nav.steps button{
 }
 nav.steps button .n{width:20px;height:20px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:11.5px;font-weight:700}
 nav.steps button[aria-current="step"]{border-color:var(--brand);color:var(--brand);background:var(--brand-soft);font-weight:700}
-nav.steps button[aria-current="step"] .n{background:var(--brand);color:#fff}
+nav.steps button[aria-current="step"] .n{background:var(--brand);color:var(--brand-ink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin-bottom:16px}
 .card h2{margin:0 0 4px;font-size:19px;letter-spacing:-.2px}
 .card .lead{margin:0 0 16px;color:var(--muted);font-size:14.5px}
@@ -75,7 +82,7 @@ nav.steps button[aria-current="step"] .n{background:var(--brand);color:#fff}
 .choice:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
 .btn{
   border:1px solid transparent;border-radius:11px;padding:11px 18px;font:inherit;font-size:14.5px;font-weight:700;
-  cursor:pointer;background:var(--brand);color:#fff;display:inline-flex;gap:8px;align-items:center
+  cursor:pointer;background:var(--brand);color:var(--brand-ink);display:inline-flex;gap:8px;align-items:center
 }
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn.small{padding:7px 12px;font-size:13px;border-radius:9px}
@@ -85,10 +92,10 @@ nav.steps button[aria-current="step"] .n{background:var(--brand);color:#fff}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:700}
 .badge.ok{background:var(--ok-soft);color:var(--ok)}
 .badge.warn{background:var(--warn-soft);color:var(--warn)}
-.badge.info{background:var(--brand-soft);color:var(--brand)}
+.badge.info{background:var(--bg);color:var(--ink)}
 .note{border-radius:12px;padding:12px 14px;font-size:13.5px;background:var(--warn-soft);color:var(--ink);border:1px solid var(--line)}
 .note.ok{background:var(--ok-soft)}
-.note.info{background:var(--brand-soft)}
+.note.info{background:var(--bg)}
 .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
 table{border-collapse:collapse;width:100%;font-size:14px;min-width:520px}
 th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -99,7 +106,7 @@ td input.low{border-color:var(--warn);background:var(--warn-soft)}
 .chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700}
 .chip.done{background:var(--accent-soft);color:var(--accent)}
 .chip.prog{background:var(--warn-soft);color:var(--warn)}
-.hero{text-align:center;padding:22px 12px 18px;border-radius:16px;background:linear-gradient(160deg,var(--brand-soft),transparent)}
+.hero{text-align:center;padding:22px 12px 18px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
 .hero .lbl{font-size:13px;color:var(--muted);font-weight:700}
 .hero .val{font-size:56px;font-weight:800;letter-spacing:-2px;line-height:1.1;margin:4px 0}
 .hero .sub{font-size:15px;font-weight:700}
@@ -109,7 +116,7 @@ td input.low{border-color:var(--warn);background:var(--warn-soft)}
 .stat b{display:block;font-size:18px}
 .stat span{font-size:12.5px;color:var(--muted)}
 .bar{height:9px;border-radius:999px;background:var(--bg);overflow:hidden;border:1px solid var(--line);margin-top:10px}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--accent))}
+.bar i{display:block;height:100%;background:var(--brand)}
 .need{border:1px solid var(--line);border-radius:13px;padding:14px;margin-top:12px;background:var(--bg)}
 .need .head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .need .head b{font-size:15px}
@@ -131,7 +138,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 .data-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 .err{color:var(--bad);font-size:13px;margin:6px 0 0;font-weight:700}
   /* شريط ثابت: امتلاء التخزين لازم يتشاف من غير ما المستخدم ينزل لآخر الصفحة */
-  .storagebanner{position:fixed;inset:0 0 auto 0;z-index:60;background:#b42318;color:#fff;padding:10px 16px;font-size:13.5px;line-height:1.55;text-align:right;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+  .storagebanner{position:fixed;inset:0 0 auto 0;z-index:60;background:var(--bad);color:var(--bad-ink);padding:10px 16px;font-size:13.5px;line-height:1.55;text-align:right;box-shadow:0 4px 16px rgba(0,0,0,.25)}
   .storagebanner b{display:block;font-size:14.5px;margin-bottom:2px}
   body.has-storagebanner{padding-top:72px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -139,7 +146,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 .imp-status{margin:6px 0 10px}
 .imp-status .imp-text{font-weight:700;font-size:14px;margin:0 0 8px}
 .bar.big{height:14px}
-.bar i.ok{background:linear-gradient(90deg,var(--ok),var(--accent))}
+.bar i.ok{background:var(--ok)}
 .goalrow{display:grid;gap:4px;margin-top:10px}
 .goalrow .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13.5px;flex-wrap:wrap}
 .goalrow .top b{font-size:14px}
@@ -153,7 +160,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 .curve .col{flex:none;width:74px;text-align:center}
 .curve .col .v{font-size:12px;font-weight:800;direction:ltr}
 .curve .col .track{height:110px;background:var(--bg);border:1px solid var(--line);border-radius:9px;display:flex;align-items:flex-end;overflow:hidden;margin:4px 0}
-.curve .col .track i{display:block;width:100%;background:linear-gradient(180deg,var(--accent),var(--brand))}
+.curve .col .track i{display:block;width:100%;background:var(--brand)}
 .curve .col.live .track{border-color:var(--brand)}
 .curve .col .nm{font-size:11px;color:var(--muted);line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.5em}
 .curve .col .cu{font-size:10.5px;color:var(--muted);direction:ltr}
@@ -2594,19 +2601,19 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     if (!g) return null;
 
     var FONT = '"Segoe UI", "Noto Naskh Arabic", Tahoma, Arial, sans-serif';
-    var MUTED = '#667085', INK = '#0f172a', BRAND = '#1d4ed8';
+    var MUTED = '#56616f', INK = '#0c1421', ACCENT = '#0f766e', TRACK = '#e4e9ef';
     function font(weight, size) { g.font = weight + ' ' + size + 'px ' + FONT; }
 
-    var grad = g.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, '#1d4ed8');
-    grad.addColorStop(1, '#0f766e');
-    g.fillStyle = grad;
+    g.fillStyle = '#f2f5f8';
     g.fillRect(0, 0, W, H);
 
     var pad = 46;
     roundRect(g, pad, pad, W - pad * 2, H - pad * 2, 46);
     g.fillStyle = '#ffffff';
     g.fill();
+    g.strokeStyle = '#dfe5ec';
+    g.lineWidth = 2;
+    g.stroke();
 
     g.direction = 'rtl';
     g.textAlign = 'center';
@@ -2623,7 +2630,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     }
 
     font(800, 190);
-    g.fillStyle = BRAND;
+    g.fillStyle = ACCENT;
     g.fillText(isPct ? fmt(cum.value, 1) + '%' : fmt(cum.value, 2), W / 2, 462);
 
     font(700, 36);
@@ -2661,14 +2668,11 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
         : 'الهدف ' + fmtValue(goal) + ' · فاضل ' + fmtValue(gp.gap), W / 2, y - 18);
       var bx = 140, bw = W - 280, bh = 26;
       roundRect(g, bx, y, bw, bh, bh / 2);
-      g.fillStyle = '#e3e8ef';
+      g.fillStyle = TRACK;
       g.fill();
       var fill = Math.max(0.02, gp.ratio) * bw;
       roundRect(g, bx + bw - fill, y, fill, bh, bh / 2);
-      var barGrad = g.createLinearGradient(bx, y, bx + bw, y);
-      barGrad.addColorStop(0, '#0f766e');
-      barGrad.addColorStop(1, '#1d4ed8');
-      g.fillStyle = barGrad;
+      g.fillStyle = ACCENT;
       g.fill();
       y += 92;
     }
@@ -3147,3 +3151,4 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 </script>
 </body>
 </html>
+
