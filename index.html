@@ -867,7 +867,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
         }
       }
     }).then(function (res) {
-      return (res && res.rows) || [];
+      return fixOcrNames((res && res.rows) || []);
     });
   }
 
@@ -1079,6 +1079,16 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     });
     return rows;
   }
+  /* مسار الصور بيطلع من tesseract بنفس الترتيب المعكوس ساعات، فبنصلّح
+     أسماء الصفوف بنفس القياس اللي فوق */
+  function fixOcrNames(rows) {
+    var list = (rows || []).filter(function (r) { return r && r.name; });
+    if (!list.length) return rows || [];
+    var docMode = documentOrientation(list.map(function (r) { return r.name; }));
+    list.forEach(function (r) { r.name = fixItemDirection(r.name, docMode); });
+    return rows;
+  }
+
   /* pdf-bidi-end */
 
   function pdfRowsFromFile(file) {
