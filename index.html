@@ -254,12 +254,12 @@ html[data-theme="dark"]{color-scheme:dark}
         <button type="button" data-lang-set="ar" aria-pressed="true" title="العربية" lang="ar"><span>عربي</span></button>
         <button type="button" data-lang-set="en" aria-pressed="false" title="English" lang="en"><span>English</span></button>
       </div>
-      <div class="segswitch" id="themeswitch" role="group" aria-label="وضع الألوان">
-        <button type="button" data-theme-set="light" aria-pressed="false" title="الوضع النهاري">
+      <div class="segswitch" id="themeswitch" role="group" aria-label="وضع الألوان" data-t-attr="aria-label|وضع الألوان">
+        <button type="button" data-theme-set="light" aria-pressed="false" title="الوضع النهاري" data-t-attr="title|الوضع النهاري">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
           <span data-t="نهاري">نهاري</span>
         </button>
-        <button type="button" data-theme-set="dark" aria-pressed="false" title="الوضع الليلي">
+        <button type="button" data-theme-set="dark" aria-pressed="false" title="الوضع الليلي" data-t-attr="title|الوضع الليلي">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
           <span data-t="ليلي">ليلي</span>
         </button>
@@ -647,7 +647,10 @@ html[data-theme="dark"]{color-scheme:dark}
    "مش قادر أتأكد من أبعاد الصورة دي، فمش هفتحها. حوّلها لـ JPG أو PNG عادي وجرب تاني.": "Could not confirm this image's dimensions, so I will not open it. Convert it to a normal JPG or PNG and try again.",
    "مش قادر أجهّز الصورة": "Could not prepare the image",
    "٠١٢٣٤٥٦٧٨٩": "٠١٢٣٤٥٦٧٨٩",
-   "المعهد التكنولوجي العالي بالعاشر من رمضان": "Higher Technological Institute, 10th of Ramadan"
+   "المعهد التكنولوجي العالي بالعاشر من رمضان": "Higher Technological Institute, 10th of Ramadan",
+   "وضع الألوان": "Colour mode",
+   "الوضع النهاري": "Light mode",
+   "الوضع الليلي": "Dark mode"
   };
   /* i18n-end */
   function T(s) {
