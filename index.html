@@ -134,6 +134,30 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 .importbox{border:1.5px dashed var(--line);border-radius:13px;padding:16px;text-align:center;background:var(--bg)}
 .imp-status{margin:6px 0 10px}
 .imp-status .imp-text{font-weight:700;font-size:14px;margin:0 0 8px}
+.bar.big{height:14px}
+.bar i.ok{background:linear-gradient(90deg,var(--ok),var(--accent))}
+.goalrow{display:grid;gap:4px;margin-top:10px}
+.goalrow .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:13.5px;flex-wrap:wrap}
+.goalrow .top b{font-size:14px}
+.goalrow .bar{height:8px;margin-top:0}
+.termbars{margin-top:14px;display:grid;gap:9px}
+.termbars .tr{display:grid;gap:3px}
+.termbars .tr .lb{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--muted);align-items:baseline}
+.termbars .tr .lb b{color:var(--ink);font-size:13px}
+.termbars .bar{height:7px;margin-top:0}
+.curve{display:flex;gap:9px;align-items:flex-end;overflow-x:auto;padding:6px 2px 2px;margin-top:10px;scrollbar-width:thin}
+.curve .col{flex:none;width:62px;text-align:center}
+.curve .col .v{font-size:12px;font-weight:800;direction:ltr}
+.curve .col .track{height:110px;background:var(--bg);border:1px solid var(--line);border-radius:9px;display:flex;align-items:flex-end;overflow:hidden;margin:4px 0}
+.curve .col .track i{display:block;width:100%;background:linear-gradient(180deg,var(--accent),var(--brand))}
+.curve .col.live .track{border-color:var(--brand)}
+.curve .col .nm{font-size:11px;color:var(--muted);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.curve .col .cu{font-size:10.5px;color:var(--muted);direction:ltr}
+.termrow{display:flex;gap:9px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:11px;padding:9px 11px;background:var(--bg);margin-top:8px}
+.termrow .nm{flex:1 1 150px;min-width:0}
+.termrow input.nm{width:100%;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13.5px}
+.termrow .gv{font-weight:800;font-size:14px;direction:ltr}
+.cardprev{display:block;width:100%;max-width:360px;height:auto;border-radius:14px;border:1px solid var(--line);margin:12px auto 0}
 @media (max-width:520px){
   header.top h1{font-size:20px}
   .hero .val{font-size:44px}
@@ -283,6 +307,63 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     var mark = (targetPercent / 100) * total - courseEarned(course);
     return { mark: mark, percent: (mark / finMax) * 100, max: finMax };
   }
+
+  /* متوسط موزون لمجموعة أجزاء {value, weight}. بنفصل الوزن عن القيمة عشان
+     الترمات المحفوظة تتحسب مع الترم الحالي من غير ما نعيد حساب كل مادة. */
+  function weightedAverage(parts) {
+    var sum = 0, wsum = 0, counted = 0;
+    var list = parts || [];
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p) continue;
+      var w = toNum(p.weight);
+      if (!(w > 0)) continue;
+      if (!isFinite(p.value)) continue;
+      sum += p.value * w;
+      wsum += w;
+      counted++;
+    }
+    return { value: wsum ? sum / wsum : null, weight: wsum, counted: counted };
+  }
+
+  /* المسافة من الهدف: نسبة الشريط والفرق */
+  function goalProgress(value, goal) {
+    var g = toNum(goal);
+    if (!isFinite(g) || g <= 0 || !isFinite(value)) {
+      return { valid: false, ratio: 0, gap: NaN, reached: false };
+    }
+    return {
+      valid: true,
+      ratio: Math.max(0, Math.min(1, value / g)),
+      gap: g - value,
+      reached: value >= g
+    };
+  }
+
+  /* أقل متوسط مطلوب في المواد اللي لسه من غير تقدير عشان التراكمي يفضل ≥ الهدف.
+     prior = الترمات المحفوظة، done = مواد الترم الحالي اللي خلصت. */
+  function requiredTermAverage(target, priorSum, priorWeight, doneSum, doneWeight, pendingWeight, maxValue) {
+    var t = toNum(target);
+    var pw = Math.max(0, toNum(priorWeight) || 0);
+    var dw = Math.max(0, toNum(doneWeight) || 0);
+    var qw = Math.max(0, toNum(pendingWeight) || 0);
+    var ps = isFinite(priorSum) ? priorSum : 0;
+    var ds = isFinite(doneSum) ? doneSum : 0;
+    var mv = toNum(maxValue);
+    if (!isFinite(t) || t < 0 || qw <= 0) return null;
+    var totalWeight = pw + dw + qw;
+    if (totalWeight <= 0) return null;
+    var needed = (t * totalWeight - ps - ds) / qw;
+    var best = isFinite(mv) ? (ps + ds + mv * qw) / totalWeight : null;
+    return {
+      needed: needed,
+      totalWeight: totalWeight,
+      worst: (ps + ds) / totalWeight,
+      best: best,
+      safe: needed <= 0,
+      impossible: best !== null ? best < t - 1e-9 : false
+    };
+  }
   /* pure-calc-end */
 
   /* =====================================================================
@@ -410,7 +491,12 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       scaleEdited: false,
       courses: [],
       totalWeight: '',
-      retake: { id: '', value: '' }
+      retake: { id: '', value: '' },
+      goal: '',
+      minGpa: '',
+      termId: '',
+      termName: '',
+      terms: []
     };
   }
 
@@ -452,6 +538,28 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     return out.length ? out : null;
   }
 
+  function normalizeTerm(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var courses = [];
+    if (Array.isArray(raw.courses)) {
+      for (var i = 0; i < Math.min(raw.courses.length, 200); i++) {
+        var c = normalizeCourse(raw.courses[i]);
+        if (c) courses.push(c);
+      }
+    }
+    var value = raw.value === null || raw.value === undefined || raw.value === '' ? null : Number(raw.value);
+    return {
+      id: clampText(raw.id, 40) || 't' + Math.random().toString(36).slice(2, 9),
+      name: clampText(raw.name, 40) || 'ترم',
+      savedAt: clampText(raw.savedAt, 30),
+      system: ['units', 'credit', 'pct'].indexOf(raw.system) !== -1 ? raw.system : 'credit',
+      value: isFinite(value) ? value : null,
+      weight: toNum(raw.weight) || 0,
+      counted: parseInt(raw.counted, 10) || 0,
+      courses: courses
+    };
+  }
+
   function load() {
     var raw = null;
     try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { raw = null; }
@@ -461,7 +569,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     if (!data || typeof data !== 'object') return;
 
     var next = blankState();
-    next.step = Math.min(5, Math.max(1, parseInt(data.step, 10) || 1));
+    next.step = Math.min(6, Math.max(1, parseInt(data.step, 10) || 1));
     next.uni = clampText(data.uni, 80);
     next.fac = clampText(data.fac, 80);
     next.custom = clampText(data.custom, 80);
@@ -477,6 +585,16 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       }
     }
     next.totalWeight = clampText(String(data.totalWeight == null ? '' : data.totalWeight), 8);
+    next.goal = clampText(String(data.goal == null ? '' : data.goal), 8);
+    next.minGpa = clampText(String(data.minGpa == null ? '' : data.minGpa), 8);
+    next.termId = clampText(data.termId, 40);
+    next.termName = clampText(data.termName, 40);
+    if (Array.isArray(data.terms)) {
+      for (var j = 0; j < Math.min(data.terms.length, 40); j++) {
+        var term = normalizeTerm(data.terms[j]);
+        if (term) next.terms.push(term);
+      }
+    }
     if (data.retake && typeof data.retake === 'object') {
       next.retake = { id: clampText(data.retake.id, 40), value: clampText(String(data.retake.value == null ? '' : data.retake.value), 8) };
     }
@@ -544,7 +662,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     });
   }
 
-  var STEP_LABELS = ['كليتك', 'جدول التقديرات', 'المواد', 'النتيجة', 'لو أعدت'];
+  var STEP_LABELS = ['كليتك', 'جدول التقديرات', 'المواد', 'النتيجة', 'لو أعدت', 'الترمات'];
 
   function renderNav() {
     stepsNav.textContent = '';
@@ -577,6 +695,114 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
   function fmt(n, digits) {
     if (!isFinite(n)) return '—';
     return n.toFixed(digits === undefined ? 2 : digits);
+  }
+
+  /* =====================================================================
+     الهدف والترمات — الأساس اللي شاشة النتيجة والخط الزمني بيتحسبوا عليه
+     ===================================================================== */
+
+  function fmtValue(n, system) {
+    var sys = system || S.system;
+    if (!isFinite(n)) return '—';
+    return sys === 'pct' ? fmt(n, 1) + '%' : fmt(n, 2);
+  }
+
+  function weightUnit(system) {
+    var sys = system || S.system;
+    return sys === 'units' ? 'وحدة' : sys === 'pct' ? 'وزن' : 'ساعة معتمدة';
+  }
+
+  function newId(prefix) { return prefix + Math.random().toString(36).slice(2, 9); }
+
+  /* أعلى قيمة ممكنة في النظام الحالي: أعلى نقاط في الجدول، أو 100% */
+  function topValue() {
+    return S.system === 'pct' ? 100 : maxPoints();
+  }
+
+  function currentTermValue() {
+    return computeAverage(S.courses, S.scale, S.system === 'pct' ? 'pct' : 'gpa');
+  }
+
+  /* الترمات المحفوظة اللي بتدخل في التراكمي: كلها ما عدا الترم اللي شغال عليه
+     دلوقتي (عشان مايتحسبش مرتين)، وبنفس النظام بس (الوحدات مش ساعات معتمدة). */
+  function priorParts() {
+    var out = [];
+    (S.terms || []).forEach(function (t) {
+      if (t.id === S.termId) return;
+      if (t.system !== S.system) return;
+      if (!(t.weight > 0) || !isFinite(t.value)) return;
+      out.push({ value: t.value, weight: t.weight, term: t });
+    });
+    return out;
+  }
+
+  function otherSystemTerms() {
+    return (S.terms || []).filter(function (t) {
+      return t.id !== S.termId && t.system !== S.system;
+    });
+  }
+
+  /* التراكمي: كل الترمات المحفوظة + الترم الحالي */
+  function cumulativeNow() {
+    var parts = priorParts().map(function (p) { return { value: p.value, weight: p.weight }; });
+    var cur = currentTermValue();
+    if (cur.value !== null && cur.weight > 0) parts.push({ value: cur.value, weight: cur.weight });
+    return weightedAverage(parts);
+  }
+
+  function minTarget() {
+    var v = toNum(S.minGpa);
+    if (isFinite(v) && v > 0) return v;
+    return S.system === 'pct' ? 60 : 2;
+  }
+
+  function goalValue() {
+    var v = toNum(S.goal);
+    return isFinite(v) && v > 0 ? v : null;
+  }
+
+  function saveCurrentTerm() {
+    var res = currentTermValue();
+    if (res.value === null) return false;
+    if (!S.termId) S.termId = newId('t');
+    var name = (S.termName || '').trim() || ('ترم ' + ((S.terms || []).length + 1));
+    S.termName = name;
+    var rec = {
+      id: S.termId,
+      name: name,
+      savedAt: new Date().toISOString(),
+      system: S.system,
+      value: res.value,
+      weight: res.weight,
+      counted: res.counted,
+      courses: S.courses.map(function (c) { return normalizeCourse(c); })
+    };
+    var idx = -1;
+    for (var i = 0; i < S.terms.length; i++) {
+      if (S.terms[i].id === S.termId) { idx = i; break; }
+    }
+    if (idx === -1) S.terms.push(rec); else S.terms[idx] = rec;
+    return true;
+  }
+
+  /* مواد الترم الحالي مقسمة: اللي خلص واللي لسه بيتمتحن */
+  function termBreakdown() {
+    var isPct = S.system === 'pct';
+    var out = { doneSum: 0, doneWeight: 0, pendingWeight: 0, pending: [] };
+    S.courses.forEach(function (c) {
+      var w = weightOf(c);
+      if (!w) return;
+      if (c.status === 'done') {
+        var v = courseValue(c, S.scale, isPct ? 'pct' : 'gpa');
+        if (!isFinite(v)) return;
+        out.doneSum += v * w;
+        out.doneWeight += w;
+      } else {
+        out.pendingWeight += w;
+        out.pending.push(c);
+      }
+    });
+    return out;
   }
 
   /* =====================================================================
@@ -1682,6 +1908,17 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     return best;
   }
 
+  /* أقل تقدير نقاطه ≥ المطلوب — ده اللي لازم يجيبه في المتوسط */
+  function gradeAtLeast(points) {
+    var best = null, bestPoints = Infinity;
+    S.scale.forEach(function (r) {
+      var p = toNum(r.points);
+      if (!isFinite(p) || p + 1e-9 < points) return;
+      if (p < bestPoints) { bestPoints = p; best = r; }
+    });
+    return best;
+  }
+
   function renderStep4() {
     var isPct = S.system === 'pct';
     var result = computeAverage(S.courses, S.scale, isPct ? 'pct' : 'gpa');
@@ -1696,7 +1933,13 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       card.appendChild(h('div', { class: 'empty', text: 'مفيش مواد ليها تقدير لسه. ارجع لخطوة المواد وضيف موادك.' }));
     } else {
       var hero = h('div', { class: 'hero' }, []);
-      hero.appendChild(h('div', { class: 'lbl', text: isPct ? 'متوسط النسبة المئوية' : 'المعدل التراكمي' }));
+      var hasPrior = priorParts().length > 0;
+      hero.appendChild(h('div', {
+        class: 'lbl',
+        text: hasPrior
+          ? (isPct ? 'متوسط الترم ده' : 'معدل الترم ده')
+          : (isPct ? 'متوسط النسبة المئوية' : 'المعدل التراكمي')
+      }));
       hero.appendChild(h('div', { class: 'val', text: isPct ? fmt(result.value, 1) + '%' : fmt(result.value, 2) }));
       var gradeLabelText;
       if (isPct) {
@@ -1714,11 +1957,18 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       card.appendChild(hero);
 
       var inProgress = S.courses.filter(function (c) { return c.status === 'progress'; });
+      var cumNow = cumulativeNow();
       var stats = h('div', { class: 'stats' }, [
         h('div', { class: 'stat' }, [h('b', { text: String(result.counted) }), h('span', { text: 'مواد محسوبة' })]),
         h('div', { class: 'stat' }, [h('b', { text: fmt(result.weight, 1) }), h('span', { text: weightLabel() + ' محققة' })]),
         h('div', { class: 'stat' }, [h('b', { text: String(inProgress.length) }), h('span', { text: 'مواد قيد الدراسة' })])
       ]);
+      if (hasPrior && cumNow.value !== null) {
+        stats.appendChild(h('div', { class: 'stat' }, [
+          h('b', { text: fmtValue(cumNow.value) }),
+          h('span', { text: 'التراكمي من أول سنة (' + fmt(cumNow.weight, 1) + ' ' + weightUnit() + ')' })
+        ]));
+      }
       card.appendChild(stats);
 
       /* معدل من غير مواد المستخدم فاكرها داخلة = رقم غلط من غير ما حد ياخد باله */
@@ -1741,6 +1991,11 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       }
     }
 
+    // الهدف والترمات وعلى الحركرك وكارت النتيجة
+    card.appendChild(renderGoalCard());
+    card.appendChild(renderSurvivalCard());
+    card.appendChild(renderShareCard());
+
     // التقدم نحو التخرج
     var totalWeightInput = numInput('inp-total-weight', S.totalWeight, { min: '1', step: '1', placeholder: 'مثال: 132' });
     totalWeightInput.addEventListener('input', function (e) { S.totalWeight = e.target.value; save(); });
@@ -1754,6 +2009,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     ]);
     var total = toNum(S.totalWeight);
     var done = 0;
+    priorParts().forEach(function (p) { done += p.weight; });
     S.courses.forEach(function (c) { if (c.status === 'done') done += weightOf(c); });
     if (isFinite(total) && total > 0) {
       var remaining = Math.max(0, total - done);
@@ -1813,7 +2069,404 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
 
     card.appendChild(h('div', { class: 'actions', style: 'margin-top:16px' }, [
       h('button', { class: 'btn small ghost', type: 'button', text: 'رجوع', onclick: function () { S.step = 3; commit(); } }),
-      h('button', { class: 'btn', type: 'button', text: 'لو أعدت مادة؟', onclick: function () { S.step = 5; commit(); } })
+      h('div', { class: 'data-bar' }, [
+        h('button', { class: 'btn small ghost', type: 'button', text: 'الترمات', onclick: function () { S.step = 6; commit(); } }),
+        h('button', { class: 'btn', type: 'button', text: 'لو أعدت مادة؟', onclick: function () { S.step = 5; commit(); } })
+      ])
+    ]));
+
+    return card;
+  }
+
+  /* =====================================================================
+     الهدف — شريط تقدم للتراكمي ولكل ترم
+     ===================================================================== */
+
+  function renderGoalCard() {
+    var isPct = S.system === 'pct';
+    var card = h('section', { class: 'card', style: 'background:var(--bg);box-shadow:none' }, []);
+    card.appendChild(h('h2', { style: 'font-size:16px', text: 'هدفك' }));
+    card.appendChild(h('p', {
+      class: 'small muted',
+      style: 'margin:0 0 10px',
+      text: 'حدّد المعدل اللي مستهدفه، وشوف مسافتك منه — للكلية ولكل ترم. الشريط بيتحرك أول ما تدخل أي تقدير.'
+    }));
+
+    var goalInput = numInput('inp-goal', S.goal, {
+      min: '0', max: String(topValue()), step: isPct ? '1' : '0.05',
+      placeholder: isPct ? '75' : '2.50'
+    });
+    goalInput.addEventListener('input', function (e) { S.goal = e.target.value; save(); });
+    goalInput.addEventListener('change', function () { commit(); });
+
+    card.appendChild(h('div', { class: 'grid' }, [
+      field(isPct ? 'هدف متوسط النسبة %' : 'هدف المعدل التراكمي', goalInput, 'مثال: ' + (isPct ? '75' : '2.50'))
+    ]));
+
+    var goal = goalValue();
+    var cum = cumulativeNow();
+
+    if (cum.value === null) {
+      card.appendChild(h('div', { class: 'empty', text: 'لسه مفيش تقديرات. أول ما تدخل تقدير، الشريط هيتحرك.' }));
+      return card;
+    }
+
+    if (!goal) {
+      card.appendChild(h('p', {
+        class: 'small',
+        style: 'margin:10px 0 0',
+        text: 'معدلك التراكمي دلوقتي ' + fmtValue(cum.value) + '. اكتب الهدف فوق عشان نشوف المسافة.'
+      }));
+      return card;
+    }
+
+    var gp = goalProgress(cum.value, goal);
+    card.appendChild(h('div', { class: 'goalrow' }, [
+      h('div', { class: 'top' }, [
+        h('b', { text: 'التراكمي: ' + fmtValue(cum.value) }),
+        h('span', { class: 'muted', text: 'الهدف: ' + fmtValue(goal) })
+      ]),
+      h('div', { class: 'bar big' }, h('i', {
+        class: gp.reached ? 'ok' : null,
+        style: 'width:' + (gp.ratio * 100).toFixed(1) + '%'
+      }))
+    ]));
+    card.appendChild(h('p', {
+      class: 'small',
+      style: 'margin:8px 0 0;font-weight:700',
+      text: gp.reached
+        ? 'وصلت للهدف، وفوقه بـ ' + fmtValue(Math.abs(gp.gap))
+        : 'فاضل ' + fmtValue(gp.gap) + ' عشان توصل للهدف'
+    }));
+
+    var rows = [];
+    (S.terms || []).forEach(function (t) {
+      if (t.id === S.termId) return;
+      if (!isFinite(t.value) || !(t.weight > 0)) return;
+      rows.push({ name: t.name, value: t.value, system: t.system, live: false });
+    });
+    var cur = currentTermValue();
+    if (cur.value !== null) {
+      rows.push({ name: (S.termName || '').trim() || 'الترم الحالي', value: cur.value, system: S.system, live: true });
+    }
+    if (rows.length > 1) {
+      card.appendChild(h('div', { class: 'termbars' }, rows.map(function (r) {
+        var p = goalProgress(r.value, goal);
+        var tail = '';
+        if (p.valid) tail = p.reached ? ' · فوق الهدف' : ' · فاضل ' + fmtValue(p.gap, r.system);
+        return h('div', { class: 'tr' }, [
+          h('div', { class: 'lb' }, [
+            h('b', { text: (r.live ? '▶ ' : '') + r.name }),
+            h('span', { text: fmtValue(r.value, r.system) + tail })
+          ]),
+          h('div', { class: 'bar' }, h('i', {
+            class: p.reached ? 'ok' : null,
+            style: 'width:' + (p.ratio * 100).toFixed(1) + '%'
+          }))
+        ]);
+      })));
+    }
+
+    return card;
+  }
+
+  /* =====================================================================
+     على الحركرك — المطلوب بالظبط في باقي الترم عشان تفضل فوق الحد الأدنى
+     ===================================================================== */
+
+  function renderSurvivalCard() {
+    var isPct = S.system === 'pct';
+    var card = h('section', { class: 'card', style: 'background:var(--bg);box-shadow:none' }, []);
+    card.appendChild(h('h2', { style: 'font-size:16px', text: 'على الحركرك' }));
+    card.appendChild(h('p', {
+      class: 'small muted',
+      style: 'margin:0 0 10px',
+      text: 'حدّد أقل معدل تراكمي مسموح، والصفحة تحسبلك بالظبط محتاج إيه في مواد الترم ده عشان تفضل فوقه، وتقولك بدري لو بقى مستحيل.'
+    }));
+
+    var minInput = numInput('inp-mingpa', S.minGpa, {
+      min: '0', max: String(topValue()), step: isPct ? '1' : '0.05',
+      placeholder: isPct ? '60' : '2.00'
+    });
+    minInput.addEventListener('input', function (e) { S.minGpa = e.target.value; save(); });
+    minInput.addEventListener('change', function () { commit(); });
+
+    card.appendChild(h('div', { class: 'grid' }, [
+      field(isPct ? 'أقل نسبة مسموحة %' : 'أقل معدل تراكمي مسموح', minInput,
+        (isPct ? 'افتراضي 60%' : 'افتراضي 2.00') + (S.minGpa ? '' : ' — شغال على الافتراضي دلوقتي'))
+    ]));
+
+    var target = minTarget();
+    var cum = cumulativeNow();
+    var prior = priorParts();
+    var priorSum = 0, priorWeight = 0;
+    prior.forEach(function (p) { priorSum += p.value * p.weight; priorWeight += p.weight; });
+    var br = termBreakdown();
+
+    if (cum.value !== null) {
+      var above = cum.value >= target - 1e-9;
+      card.appendChild(h('div', { class: 'stats' }, [
+        h('div', { class: 'stat' }, [h('b', { text: fmtValue(cum.value) }), h('span', { text: 'التراكمي دلوقتي' })]),
+        h('div', { class: 'stat' }, [h('b', { text: fmtValue(target) }), h('span', { text: 'الحد الأدنى' })]),
+        h('div', { class: 'stat' }, [h('b', { text: fmtValue(Math.abs(cum.value - target)) }), h('span', { text: above ? 'فوق الحد' : 'تحت الحد' })])
+      ]));
+    }
+
+    var req = requiredTermAverage(target, priorSum, priorWeight, br.doneSum, br.doneWeight, br.pendingWeight, topValue());
+    if (!req) {
+      card.appendChild(h('div', { class: 'note', style: 'margin-top:12px' }, [
+        h('p', { style: 'margin:0', text: 'مفيش مواد «قيد الدراسة» ليها وزن. ضيف المواد اللي لسه بتمتحنها بالحالة دي عشان نحسبلك المطلوب فيها.' })
+      ]));
+      return card;
+    }
+
+    if (req.safe) {
+      card.appendChild(h('div', { class: 'note ok', style: 'margin-top:12px' }, [
+        h('p', { style: 'margin:0 0 4px;font-weight:700', text: 'مطمّن' }),
+        h('p', { style: 'margin:0', text: 'حتى لو جبت صفر في كل المواد الباقية، التراكمي هيبقى ' + fmtValue(req.worst) + ' — فوق الحد (' + fmtValue(target) + ').' })
+      ]));
+    } else if (req.impossible) {
+      card.appendChild(h('div', { class: 'note', style: 'margin-top:12px;border-color:var(--bad)' }, [
+        h('p', { style: 'margin:0 0 4px;font-weight:800;color:var(--bad)', text: 'بقى مستحيل' }),
+        h('p', { style: 'margin:0', text: 'أعلى تراكمي ممكن توصله بأعلى تقدير في كل المواد الباقية هو ' + fmtValue(req.best) + '، وأنت محتاج ' + fmtValue(target) + ' على الأقل.' })
+      ]));
+    } else {
+      card.appendChild(h('div', { class: 'hero', style: 'margin-top:12px;padding:16px 12px' }, [
+        h('div', { class: 'lbl', text: 'محتاج متوسط في المواد الباقية' }),
+        h('div', { class: 'val', style: 'font-size:40px', text: fmtValue(req.needed) }),
+        h('div', { class: 'sub', text: br.pending.length + ' مادة · ' + fmt(br.pendingWeight, 1) + ' ' + weightUnit() })
+      ]));
+
+      var needRow = isPct ? gradeForPercent(S.scale, req.needed) : gradeAtLeast(req.needed);
+      var targetPercent = isPct ? req.needed : (needRow ? toNum(needRow.min) : NaN);
+
+      if (needRow) {
+        card.appendChild(h('p', {
+          class: 'small',
+          style: 'margin:10px 0 0;font-weight:700',
+          text: 'يعني محتاج ' + needRow.grade + ' أو أعلى في المتوسط.'
+        }));
+      }
+
+      var box = h('div', { class: 'need' }, [
+        h('div', { class: 'head' }, [
+          h('b', { text: 'محتاج إيه في كل مادة؟' }),
+          h('span', { text: needRow ? 'عشان تجيب ' + needRow.grade + ' في المتوسط' : '' })
+        ])
+      ]);
+      var grid = h('div', { class: 'needgrid' }, []);
+      br.pending.forEach(function (c) {
+        var need = isFinite(targetPercent) ? neededFinalMark(c, targetPercent) : null;
+        var cls = 'needitem';
+        var txt;
+        if (!need) {
+          txt = 'من غير درجات فاينل';
+        } else if (need.mark <= 0) {
+          cls += ' safe';
+          txt = 'مضمون';
+        } else {
+          if (need.mark > need.max) cls += ' impossible';
+          txt = 'محتاج ' + fmt(need.mark, 1) + ' من ' + fmt(need.max, 0);
+        }
+        grid.appendChild(h('div', { class: cls }, [
+          h('span', { class: 'g', text: c.name || c.code || 'مادة' }),
+          h('span', { text: txt })
+        ]));
+      });
+      box.appendChild(grid);
+      card.appendChild(box);
+
+      card.appendChild(h('p', {
+        class: 'small muted',
+        style: 'margin:10px 0 0',
+        text: 'الحساب على إن كل المواد الباقية بتتحسب بوزنها الكامل، وإن مفيش مواد جديدة هتتضاف للترم.'
+      }));
+    }
+
+    return card;
+  }
+
+  /* =====================================================================
+     كارت النتيجة — بيت رسم على الكانفس، ومفيش أي حاجة بتطلع من الجهاز
+     ===================================================================== */
+
+  function roundRect(g, x, y, w, hgt, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.lineTo(x + w - r, y);
+    g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + hgt - r);
+    g.quadraticCurveTo(x + w, y + hgt, x + w - r, y + hgt);
+    g.lineTo(x + r, y + hgt);
+    g.quadraticCurveTo(x, y + hgt, x, y + hgt - r);
+    g.lineTo(x, y + r);
+    g.quadraticCurveTo(x, y, x + r, y);
+    g.closePath();
+  }
+
+  function fitText(g, text, maxWidth) {
+    var s = String(text == null ? '' : text);
+    if (g.measureText(s).width <= maxWidth) return s;
+    while (s.length > 1 && g.measureText(s + '…').width > maxWidth) s = s.slice(0, -1);
+    return s + '…';
+  }
+
+  function buildShareCard() {
+    var isPct = S.system === 'pct';
+    var cum = cumulativeNow();
+    if (cum.value === null) return null;
+
+    var W = 1080, H = 1080;
+    var canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    var g = canvas.getContext('2d');
+    if (!g) return null;
+
+    var FONT = '"Segoe UI", "Noto Naskh Arabic", Tahoma, Arial, sans-serif';
+    var MUTED = '#667085', INK = '#0f172a', BRAND = '#1d4ed8';
+    function font(weight, size) { g.font = weight + ' ' + size + 'px ' + FONT; }
+
+    var grad = g.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#1d4ed8');
+    grad.addColorStop(1, '#0f766e');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+
+    var pad = 46;
+    roundRect(g, pad, pad, W - pad * 2, H - pad * 2, 46);
+    g.fillStyle = '#ffffff';
+    g.fill();
+
+    g.direction = 'rtl';
+    g.textAlign = 'center';
+
+    font(700, 34);
+    g.fillStyle = MUTED;
+    g.fillText('حاسبة المعدل التراكمي', W / 2, 168);
+
+    var college = collegeLabel();
+    if (college) {
+      font(600, 30);
+      g.fillStyle = INK;
+      g.fillText(fitText(g, college, W - 240), W / 2, 222);
+    }
+
+    font(800, 190);
+    g.fillStyle = BRAND;
+    g.fillText(isPct ? fmt(cum.value, 1) + '%' : fmt(cum.value, 2), W / 2, 462);
+
+    font(700, 36);
+    g.fillStyle = INK;
+    var gradeTxt;
+    if (isPct) {
+      var gg = gradeForPercent(S.scale, cum.value);
+      gradeTxt = gg ? 'التقدير: ' + gg.grade : '';
+    } else {
+      var cg = closestGrade(cum.value);
+      gradeTxt = (cg ? 'تقدير تقريبي: ' + cg.grade : '') + ' · من ' + fmt(maxPoints(), 2);
+    }
+    g.fillText(gradeTxt, W / 2, 522);
+
+    font(400, 28);
+    g.fillStyle = MUTED;
+    g.fillText(cum.counted + ' مادة · ' + fmt(cum.weight, 1) + ' ' + weightUnit(), W / 2, 578);
+
+    var y = 672;
+    var goal = goalValue();
+    if (goal) {
+      var gp = goalProgress(cum.value, goal);
+      font(700, 30);
+      g.fillStyle = MUTED;
+      g.fillText(gp.reached
+        ? 'الهدف ' + fmtValue(goal) + ' — وصلته'
+        : 'الهدف ' + fmtValue(goal) + ' · فاضل ' + fmtValue(gp.gap), W / 2, y - 18);
+      var bx = 140, bw = W - 280, bh = 26;
+      roundRect(g, bx, y, bw, bh, bh / 2);
+      g.fillStyle = '#e3e8ef';
+      g.fill();
+      var fill = Math.max(0.02, gp.ratio) * bw;
+      roundRect(g, bx + bw - fill, y, fill, bh, bh / 2);
+      var barGrad = g.createLinearGradient(bx, y, bx + bw, y);
+      barGrad.addColorStop(0, '#0f766e');
+      barGrad.addColorStop(1, '#1d4ed8');
+      g.fillStyle = barGrad;
+      g.fill();
+      y += 92;
+    }
+
+    var target = minTarget();
+    var br = termBreakdown();
+    if (br.pendingWeight > 0) {
+      var prior = priorParts();
+      var ps = 0, pw = 0;
+      prior.forEach(function (p) { ps += p.value * p.weight; pw += p.weight; });
+      var req = requiredTermAverage(target, ps, pw, br.doneSum, br.doneWeight, br.pendingWeight, topValue());
+      if (req) {
+        var line;
+        if (req.safe) line = 'مطمّن فوق ' + fmtValue(target) + ' حتى لو جبت صفر في الباقي';
+        else if (req.impossible) line = 'محتاج ' + fmtValue(target) + ' — صعب بالحساب الحالي';
+        else line = 'محتاج متوسط ' + fmtValue(req.needed) + ' في الباقي عشان التراكمي يفضل فوق ' + fmtValue(target);
+        font(700, 28);
+        g.fillStyle = INK;
+        g.fillText(fitText(g, line, W - 220), W / 2, y + 34);
+      }
+    }
+
+    font(400, 23);
+    g.fillStyle = MUTED;
+    g.direction = 'ltr';
+    g.fillText('ahmed7ossam007.github.io/gpa-calculator', W / 2, H - 118);
+    g.direction = 'rtl';
+    font(600, 21);
+    g.fillText('الحساب كله على جهازك — مفيش بيانات بتطلع من المتصفح', W / 2, H - 78);
+
+    return canvas;
+  }
+
+  function renderShareCard() {
+    var card = h('section', { class: 'card', style: 'background:var(--bg);box-shadow:none' }, []);
+    card.appendChild(h('h2', { style: 'font-size:16px', text: 'كارت النتيجة' }));
+    card.appendChild(h('p', {
+      class: 'small muted',
+      style: 'margin:0',
+      text: 'صورة جاهزة تنزلها وتبعتها لجروب الكلية. الصورة بتترسم على جهازك — مفيش حاجة بتترفع لأي مكان.'
+    }));
+
+    var canvas = buildShareCard();
+    if (!canvas) {
+      card.appendChild(h('div', { class: 'empty', text: 'لسه مفيش معدل. أول ما تحط تقدير، الكارت هيتعمل.' }));
+      return card;
+    }
+
+    canvas.className = 'cardprev';
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', 'كارت نتيجة المعدل التراكمي');
+    card.appendChild(canvas);
+
+    var btn = h('button', { class: 'btn', type: 'button', text: 'تنزيل الصورة' });
+    btn.addEventListener('click', function () {
+      if (typeof canvas.toBlob !== 'function') {
+        window.alert('المتصفح ده مش قادر يجهّز الصورة.');
+        return;
+      }
+      canvas.toBlob(function (blob) {
+        if (!blob) {
+          window.alert('مش قادر أجهّز الصورة. جرّب متصفح تاني.');
+          return;
+        }
+        var url = URL.createObjectURL(blob);
+        var a = h('a', { href: url, download: 'gpa-result.png' });
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+      }, 'image/png');
+    });
+
+    card.appendChild(h('div', { class: 'actions', style: 'margin-top:12px' }, [
+      h('span', { class: 'small muted', text: 'PNG · 1080×1080' }),
+      btn
     ]));
 
     return card;
@@ -1912,6 +2565,151 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
   }
 
   /* =====================================================================
+     الشاشة 6: الترمات — كل ترم لوحده وخط المعدل
+     ===================================================================== */
+
+  function renderStep6() {
+    var card = h('section', { class: 'card' }, []);
+    card.appendChild(h('h2', { text: 'الترمات' }));
+    card.appendChild(h('p', {
+      class: 'lead',
+      text: 'كل ترم بيتحفظ لوحده، فبتشوف معدلك في كل ترم والتراكمي بعد كل واحد — من أول سنة لحد دلوقتي.'
+    }));
+
+    var cur = currentTermValue();
+    var saved = null;
+    for (var i = 0; i < (S.terms || []).length; i++) {
+      if (S.terms[i].id === S.termId) { saved = S.terms[i]; break; }
+    }
+
+    var nameInput = h('input', {
+      type: 'text', maxlength: '40', value: S.termName,
+      placeholder: 'مثال: الترم الأول 2025/2026',
+      oninput: function (e) { S.termName = e.target.value; save(); }
+    });
+
+    var curBox = h('div', { class: 'card', style: 'background:var(--bg);box-shadow:none;margin:0 0 12px' }, [
+      h('div', { class: 'grid' }, [field('اسم الترم الحالي', nameInput, 'الاسم ده اللي هيظهر في الخط وفي التراكمي.')])
+    ]);
+
+    if (cur.value !== null) {
+      curBox.appendChild(h('div', { class: 'stats' }, [
+        h('div', { class: 'stat' }, [h('b', { text: fmtValue(cur.value) }), h('span', { text: 'معدل الترم' })]),
+        h('div', { class: 'stat' }, [h('b', { text: fmt(cur.weight, 1) }), h('span', { text: weightUnit() + ' داخلة' })]),
+        h('div', { class: 'stat' }, [h('b', { text: String(cur.counted) }), h('span', { text: 'مواد ليها تقدير' })])
+      ]));
+    } else {
+      curBox.appendChild(h('div', { class: 'empty', text: 'الترم الحالي مفيش فيه مواد ليها تقدير لسه.' }));
+    }
+
+    var saveBtn = h('button', { class: 'btn', type: 'button', text: saved ? 'حدّث حفظ الترم' : 'احفظ الترم' });
+    saveBtn.addEventListener('click', function () {
+      if (!saveCurrentTerm()) {
+        window.alert('محتاج مادة واحدة على الأقل ليها تقدير عشان نحفظ الترم.');
+        return;
+      }
+      commit();
+    });
+
+    var newBtn = h('button', { class: 'btn small ghost', type: 'button', text: 'ابدأ ترم جديد' });
+    newBtn.addEventListener('click', function () {
+      var msg = cur.value !== null
+        ? 'هحفظ الترم ده في السجل وأبدأ ترم جديد فاضي. تكمل؟'
+        : 'المواد اللي في الترم الحالي لسه من غير تقديرات، فمش هتتحفظ. هبدأ ترم جديد فاضي. تكمل؟';
+      if (!window.confirm(msg)) return;
+      saveCurrentTerm();
+      S.termId = '';
+      S.termName = '';
+      S.courses = [];
+      S.retake = { id: '', value: '' };
+      editingId = '';
+      commit();
+    });
+
+    curBox.appendChild(h('div', { class: 'actions', style: 'margin-top:12px' }, [
+      h('span', { class: 'small muted', text: saved ? 'محفوظ في السجل — أي تعديل بعد كده بتدوس «حدّث حفظ الترم»' : 'لسه مش محفوظ في السجل' }),
+      h('div', { class: 'data-bar' }, [newBtn, saveBtn])
+    ]));
+    card.appendChild(curBox);
+
+    // الخط الزمني
+    var series = [];
+    (S.terms || []).forEach(function (t) {
+      if (t.id === S.termId) return;
+      if (!isFinite(t.value) || !(t.weight > 0)) return;
+      series.push({ name: t.name, value: t.value, weight: t.weight, system: t.system, live: false });
+    });
+    if (cur.value !== null) {
+      series.push({ name: (S.termName || '').trim() || 'الترم الحالي', value: cur.value, weight: cur.weight, system: S.system, live: true });
+    }
+
+    if (!series.length) {
+      card.appendChild(h('div', { class: 'empty', text: 'لسه مفيش ترمات محفوظة. ضيف موادك واحفظ الترم عشان يبدأ الخط.' }));
+      return card;
+    }
+
+    var accSum = 0, accW = 0;
+    series.forEach(function (p) {
+      if (p.system === S.system && p.weight > 0) { accSum += p.value * p.weight; accW += p.weight; }
+      p.cum = accW ? accSum / accW : null;
+    });
+
+    var lineCard = h('section', { class: 'card', style: 'background:var(--bg);box-shadow:none' }, []);
+    lineCard.appendChild(h('h2', { style: 'font-size:16px', text: 'خط المعدل' }));
+    lineCard.appendChild(h('p', { class: 'small muted', style: 'margin:0', text: 'الشريط هو معدل الترم، والرقم اللي تحته هو التراكمي بعد الترم ده.' }));
+    lineCard.appendChild(h('div', { class: 'curve' }, series.map(function (p) {
+      var frac = Math.max(0, Math.min(1, p.value / topValue()));
+      return h('div', { class: 'col' + (p.live ? ' live' : '') }, [
+        h('div', { class: 'v', text: fmtValue(p.value, p.system) }),
+        h('div', { class: 'track' }, h('i', { style: 'height:' + Math.max(2, frac * 100).toFixed(1) + '%' })),
+        h('div', { class: 'nm', text: p.name }),
+        h('div', { class: 'cu', text: p.cum !== null ? fmtValue(p.cum) : '' })
+      ]);
+    })));
+    card.appendChild(lineCard);
+
+    // سجل الترمات
+    var list = h('section', { class: 'card', style: 'background:var(--bg);box-shadow:none' }, []);
+    list.appendChild(h('h2', { style: 'font-size:16px', text: 'السجل' }));
+    var any = false;
+    (S.terms || []).forEach(function (t, idx) {
+      if (t.id === S.termId) return;
+      any = true;
+      var nm = h('input', { class: 'nm', type: 'text', maxlength: '40', value: t.name });
+      nm.addEventListener('input', function (e) { t.name = e.target.value; save(); });
+      nm.addEventListener('change', function () { render(); });
+      var del = h('button', { class: 'btn small danger', type: 'button', text: 'حذف' });
+      del.addEventListener('click', function () {
+        if (!window.confirm('هتمسح «' + t.name + '» من السجل، ومواده هتضيع. متأكد؟')) return;
+        S.terms.splice(idx, 1);
+        commit();
+      });
+      list.appendChild(h('div', { class: 'termrow' }, [
+        nm,
+        h('span', { class: 'gv', text: isFinite(t.value) ? fmtValue(t.value, t.system) : '—' }),
+        h('span', { class: 'small muted', text: fmt(t.weight, 1) + ' ' + weightUnit(t.system) + ' · ' + t.counted + ' مادة' }),
+        del
+      ]));
+    });
+    if (!any) {
+      list.appendChild(h('div', { class: 'empty', text: 'مفيش ترمات محفوظة في السجل غير الترم الحالي.' }));
+    }
+    card.appendChild(list);
+
+    var others = otherSystemTerms();
+    if (others.length) {
+      card.appendChild(h('div', { class: 'note', style: 'margin-top:12px' }, [
+        h('p', {
+          style: 'margin:0',
+          text: others.length + ' ترم محفوظ بنظام تاني (' + others.map(function (t) { return t.name; }).join('، ') + ') — ظاهرين في الخط بس مش داخلين في التراكمي، عشان الوحدات والساعات المعتمدة مينفعش يتجمعوا مع بعض.'
+        })
+      ]));
+    }
+
+    return card;
+  }
+
+  /* =====================================================================
      نسخة احتياطية وتصفير
      ===================================================================== */
 
@@ -1989,7 +2787,8 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     else if (S.step === 2) view = renderStep2();
     else if (S.step === 3) view = renderStep3();
     else if (S.step === 4) view = renderStep4();
-    else view = renderStep5();
+    else if (S.step === 5) view = renderStep5();
+    else view = renderStep6();
     app.appendChild(view);
     app.appendChild(renderDataBar());
   }
