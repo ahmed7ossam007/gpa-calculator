@@ -770,9 +770,11 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     return weightedAverage(parts);
   }
 
+  /* الرقم اللي في الخانة هو اللي الحساب بيمشي عليه. الصفر حد أدنى مقبول
+     (معناه مفيش خطر)، والافتراضي بيشتغل بس لما الخانة فاضية أو مش رقم. */
   function minTarget() {
     var v = toNum(S.minGpa);
-    if (isFinite(v) && v > 0) return v;
+    if (isFinite(v) && v >= 0) return v;
     return S.system === 'pct' ? 60 : 2;
   }
 
@@ -2124,6 +2126,15 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     var goal = goalValue();
     var cum = cumulativeNow();
 
+    /* الخانة فيها حاجة الحساب مش قادر يستخدمها: لازم تتقال صريح،
+       مش يسيب رقم في الخانة وحساب على رقم تاني */
+    var typedGoal = toNum(S.goal);
+    if (S.goal !== '' && (!isFinite(typedGoal) || typedGoal <= 0)) {
+      card.appendChild(h('div', { class: 'note', style: 'margin:0 0 10px' }, [
+        h('p', { style: 'margin:0', text: 'الهدف لازم يكون رقم أكبر من صفر عشان الشريط يتحرك.' })
+      ]));
+    }
+
     if (cum.value === null) {
       card.appendChild(h('div', { class: 'empty', text: 'لسه مفيش تقديرات. أول ما تدخل تقدير، الشريط هيتحرك.' }));
       return card;
@@ -2215,6 +2226,12 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     var target = minTarget();
     var cum = cumulativeNow();
     var prior = priorParts();
+
+    if (S.minGpa !== '' && !isFinite(toNum(S.minGpa))) {
+      card.appendChild(h('div', { class: 'note', style: 'margin:0 0 10px' }, [
+        h('p', { style: 'margin:0', text: 'اللي في الخانة مش رقم، فالحساب شغال على ' + fmtValue(target) + '.' })
+      ]));
+    }
     var priorSum = 0, priorWeight = 0;
     prior.forEach(function (p) { priorSum += p.value * p.weight; priorWeight += p.weight; });
     var br = termBreakdown();
