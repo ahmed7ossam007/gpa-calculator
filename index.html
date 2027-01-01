@@ -662,6 +662,26 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     });
   }
 
+  /* حقل رقمي بيحرّك الحساب وهو بيتكتب. إعادة الرسم بتشيل التركيز،
+     فبنرجّعه للمكان اللي كان فيه عشان الكتابة متتقطعش. */
+  function liveNumInput(id, value, opts, apply) {
+    var input = numInput(id, value, opts);
+    input.addEventListener('input', function (e) {
+      apply(e.target.value);
+      save();
+      var pos = e.target.selectionStart;
+      render();
+      var again = document.getElementById(id);
+      if (again && again !== document.activeElement) {
+        again.focus();
+        if (typeof pos === 'number') {
+          try { again.setSelectionRange(pos, pos); } catch (err) { /* متصفح مش بيدعمها */ }
+        }
+      }
+    });
+    return input;
+  }
+
   var STEP_LABELS = ['كليتك', 'جدول التقديرات', 'المواد', 'النتيجة', 'لو أعدت', 'الترمات'];
 
   function renderNav() {
@@ -2092,12 +2112,10 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       text: 'حدّد المعدل اللي مستهدفه، وشوف مسافتك منه — للكلية ولكل ترم. الشريط بيتحرك أول ما تدخل أي تقدير.'
     }));
 
-    var goalInput = numInput('inp-goal', S.goal, {
+    var goalInput = liveNumInput('inp-goal', S.goal, {
       min: '0', max: String(topValue()), step: isPct ? '1' : '0.05',
       placeholder: isPct ? '75' : '2.50'
-    });
-    goalInput.addEventListener('input', function (e) { S.goal = e.target.value; save(); });
-    goalInput.addEventListener('change', function () { commit(); });
+    }, function (v) { S.goal = v; });
 
     card.appendChild(h('div', { class: 'grid' }, [
       field(isPct ? 'هدف متوسط النسبة %' : 'هدف المعدل التراكمي', goalInput, 'مثال: ' + (isPct ? '75' : '2.50'))
@@ -2184,12 +2202,10 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       text: 'حدّد أقل معدل تراكمي مسموح، والصفحة تحسبلك بالظبط محتاج إيه في مواد الترم ده عشان تفضل فوقه، وتقولك بدري لو بقى مستحيل.'
     }));
 
-    var minInput = numInput('inp-mingpa', S.minGpa, {
+    var minInput = liveNumInput('inp-mingpa', S.minGpa, {
       min: '0', max: String(topValue()), step: isPct ? '1' : '0.05',
       placeholder: isPct ? '60' : '2.00'
-    });
-    minInput.addEventListener('input', function (e) { S.minGpa = e.target.value; save(); });
-    minInput.addEventListener('change', function () { commit(); });
+    }, function (v) { S.minGpa = v; });
 
     card.appendChild(h('div', { class: 'grid' }, [
       field(isPct ? 'أقل نسبة مسموحة %' : 'أقل معدل تراكمي مسموح', minInput,
