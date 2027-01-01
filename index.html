@@ -899,8 +899,111 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     });
   }
 
-  /* ---------- صفوف من طبقة نص الـ PDF (الترتيب من اليمين للشمال) ---------- */
+  /* pdf-bidi-start */
 
+  // الدوال المشتركة جوه import.js
+  function nfkc(s) { return GPAImport.nfkc(s); }
+  /* ==================================================================
+     اتجاه النص العربي في طبقة نص الـ PDF
+
+     ملفات الـ PDF بتختلف في ترتيب الحروف العربية جوه طبقة النص: فيه
+     مولّدات بتكتب الحروف بترتيب الرسم (من الشمال لليمين زي ما بتظهر)،
+     وفيه مولّدات بتكتبها بترتيب القراءة. pdf.js بيقلب اللي ترتيبه رسمي
+     وبيسيب اللي ترتيبه منطقي، فالاسم ممكن يوصل لنا معكوس زي
+     "بساحلا ثايب" بدل "بناء الحاسب".
+
+     هنا بنقرا إشارات في الكلام نفسه: العربي بيبدأ كتير بـ "ال"، ومعكوس
+     "ال" بيبقى في آخر الكلمة "لا"، والكلمة العربية مستحيل تبدأ بـ
+     ة/ى/ئ/ؤ/ء. لو الإشارات دي مالت ناحية الرسم، بنرجّع الحروف لترتيب
+     القراءة: نقلب ترتيب المقاطع مع الحفاظ على ترتيب الأكواد والأرقام
+     اللاتينية زي ما هي، ونعكس الأقواس.
+     ================================================================== */
+
+  var AR_LETTER_RE = /[\u0621-\u064A\u0671-\u06D3\u06FA-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  var AR_START_OK_RE = /^\u0627\u0644/;                                  /* "ال" في الأول */
+  var AR_END_VIS_RE = /\u0644\u0627$/;                                   /* "لا" في الآخر = "ال" معكوسة */
+  var AR_START_BAD_RE = /^[\u0629\u0649\u0626\u0624\u0621]/;             /* مستحيل تبدأ بيها كلمة */
+  var AR_END_LOG_RE = /[\u0629\u0649]$/;                                 /* ة أو ى في الآخر */
+  var LTR_CHAR_RE = /[A-Za-z0-9\u0660-\u0669]/;
+  var LTR_NEUTRAL_RE = /[ .,:;\/\-\+%$&'\u00a0\u2013\u2014]/;
+  var MIRROR = {
+    '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{',
+    '<': '>', '>': '<', '\u00ab': '\u00bb', '\u00bb': '\u00ab',
+    '\u2039': '\u203a', '\u203a': '\u2039'
+  };
+
+  /* إشارات ترتيب الحروف في نص واحد (قبل ما يتصلّح) */
+  function orientationEvidence(raw) {
+    var ev = { vis: 0, log: 0 };
+    String(raw == null ? '' : raw).split(/[\s\u00a0\u200e\u200f]+/).forEach(function (tok) {
+      var t = nfkc(tok);
+      if (!t || !AR_LETTER_RE.test(t)) return;
+      if (AR_START_OK_RE.test(t)) ev.log += 2;
+      if (AR_START_BAD_RE.test(t)) ev.vis += 3;
+      if (t.length > 2 && AR_END_VIS_RE.test(t)) ev.vis += 2;
+      if (AR_END_LOG_RE.test(t)) ev.log += 1;
+    });
+    return ev;
+  }
+
+  /* ترتيب المستند كله: بيغلب الرسم ولا القراءة */
+  function documentOrientation(strs) {
+    var vis = 0, log = 0;
+    (strs || []).forEach(function (s) {
+      var ev = orientationEvidence(s);
+      vis += ev.vis;
+      log += ev.log;
+    });
+    if (vis >= 2 && vis >= log * 2) return 'visual';
+    if (log >= 2 && log >= vis * 2) return 'logical';
+    return '';
+  }
+
+  /* ترتيب الرسم -> ترتيب القراءة: نقلب ترتيب المقاطع، والمقاطع
+     اللاتينية (كود، رقم، كلمة إنجليزي) بتفضل بترتيبها، والأقواس بتتعكس */
+  function visualToLogical(s) {
+    var chars = String(s == null ? '' : s).split('');
+    var segs = [];
+    var i = 0;
+    while (i < chars.length) {
+      if (LTR_CHAR_RE.test(chars[i])) {
+        var run = [chars[i]];
+        var j = i + 1;
+        while (j < chars.length) {
+          if (LTR_CHAR_RE.test(chars[j])) { run.push(chars[j]); j++; continue; }
+          if (LTR_NEUTRAL_RE.test(chars[j]) && j + 1 < chars.length && LTR_CHAR_RE.test(chars[j + 1])) {
+            run.push(chars[j]);
+            j++;
+            continue;
+          }
+          break;
+        }
+        segs.push(run.join(''));
+        i = j;
+      } else {
+        segs.push(chars[i]);
+        i++;
+      }
+    }
+    segs.reverse();
+    return segs.join('').replace(/[()\[\]{}<>\u00ab\u00bb\u2039\u203a]/g, function (ch) {
+      return MIRROR[ch] || ch;
+    });
+  }
+
+  /* بيصلّح نص عنصر واحد لو إشاراته أو ترتيب المستند بيقول إنه معكوس */
+  function fixItemDirection(s, docMode) {
+    if (!AR_LETTER_RE.test(s)) return s;
+    var ev = orientationEvidence(s);
+    var mode = docMode || '';
+    if (ev.vis >= 3 && ev.vis > ev.log) mode = 'visual';
+    else if (ev.log >= 3 && ev.log > ev.vis) mode = 'logical';
+    return mode === 'visual' ? visualToLogical(s) : s;
+  }
+
+  /* ------------------------------------------------------------------
+     صفوف من طبقة نص الـ PDF (الترتيب من اليمين للشمال)
+     ------------------------------------------------------------------ */
   function fixReversedGrade(s) {
     var t = String(s).replace(/\s+/g, '');
     var m = t.match(/^([+\-])([A-Fa-f][+\-]?)$/);
@@ -918,6 +1021,10 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
       cells.push({ s: String(it.str), x: x, y: y, w: Number(it.width) || 0 });
     });
     if (!cells.length) return [];
+
+    // اتجاه الحروف في الملف ده مرة واحدة، وبعدين كل عنصر يتقرر لوحده
+    var docMode = documentOrientation(cells.map(function (c) { return c.s; }));
+    cells.forEach(function (c) { c.s = fixItemDirection(c.s, docMode); });
 
     // تجميع في صفوف حسب الإحداثي الرأسي
     cells.sort(function (a, b) { return b.y - a.y; });
@@ -972,6 +1079,7 @@ footer.foot{max-width:980px;margin:0 auto;padding:0 16px 40px;color:var(--muted)
     });
     return rows;
   }
+  /* pdf-bidi-end */
 
   function pdfRowsFromFile(file) {
     var rows = [];
