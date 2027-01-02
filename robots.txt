@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ahmed7ossam007.github.io/gpa-calculator/sitemap.xml
